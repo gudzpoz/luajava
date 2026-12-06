@@ -1,0 +1,3 @@
+__isoc23_fscanf fscanf
+__isoc23_strtoul strtoul
+__isoc23_strtoull strtoull

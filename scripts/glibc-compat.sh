@@ -19,12 +19,20 @@ function find_symbols {
             echo "#if ${PLATFORMS[$i]}"
             started=true
         fi
-        for symbol in ${symbols[@]}; do
+        for map in ${symbols[@]}; do
+            symbol="${map##*,}"
             result=$(nm --dynamic --with-symbol-versions "${libs[$i]}" \
                 | grep --word-regexp "$symbol" \
                 | grep --invert-match '@@' \
+                | head --lines=1 \
                 | awk -F'@' '{ print $2 }')
-            echo "__asm__(\".symver ${symbol},${symbol}@${result}\");"
+            if [ -z "$result" ]; then
+                result=$(nm --dynamic --with-symbol-versions "${libs[$i]}" \
+                    | grep --word-regexp "$symbol" \
+                    | grep '@@' \
+                    | awk -F'@' '{ print $3 }')
+            fi
+            echo "__asm__(\".symver ${map}@${result}\");"
         done
     done
     echo "#endif"
@@ -39,10 +47,11 @@ GLIBC_MATH_LIBS=(
 )
 
 USED_MATH_SYMBOLS=(
-    exp
-    log
-    log2
-    pow
+    exp,exp
+    log,log
+    log2,log2
+    pow,pow
+    fmod,fmod
 )
 
 find_symbols GLIBC_MATH_LIBS USED_MATH_SYMBOLS
@@ -56,10 +65,13 @@ GLIBC_DL_LIBS=(
 )
 
 USED_DL_SYMBOLS=(
-    dlclose
-    dlerror
-    dlopen
-    dlsym
+    dlclose,dlclose
+    dlerror,dlerror
+    dlopen,dlopen
+    dlsym,dlsym
+    __isoc23_fscanf,fscanf
+    __isoc23_strtoul,strtoul
+    __isoc23_strtoull,strtoull
 )
 
 find_symbols GLIBC_DL_LIBS USED_DL_SYMBOLS

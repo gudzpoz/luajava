@@ -275,24 +275,45 @@ void addPatchElfTask(String platform) {
                     return s.endsWith('.so')
                 }
             })[0].toPath().toAbsolutePath().toString()
+
+            // patchelf: rename C23 symbols to old symbols
+            logger.lifecycle('$ patchelf --version')
+            exec {
+                workingDir folder
+                commandLine 'patchelf', '--version'
+            }
+            exec {
+                workingDir folder
+                commandLine new ArrayList<>([
+                    'patchelf',
+                    '--rename-dynamic-symbols', projectDir.toPath().resolve('jni/scripts/patchelf.syms'),
+                    file,
+                ])
+            }
+
+            // patchelf-verneed: strip glibc version spec
             List<String> command = new ArrayList<>()
-            command.add('patchelf')
+            command.add('patchelf-verneed')
             for (String symbol : ['dlclose',
                                   'dlerror',
                                   'dlopen',
                                   'dlsym',
                                   'exp',
+                                  'fmod',
                                   'log',
                                   'log2',
-                                  'pow']) {
+                                  'pow',
+                                  'fscanf',
+                                  'strtoul',
+                                  'strtoull']) {
                 command.add('--clear-symbol-version')
                 command.add(symbol)
             }
             command.add(file)
-            logger.lifecycle('$ patchelf --version')
+            logger.lifecycle('$ patchelf-verneed --version')
             exec {
                 workingDir folder
-                commandLine new ArrayList<>(['patchelf', '--version'])
+                commandLine 'patchelf-verneed', '--version'
             }
             logger.lifecycle('$ ' + command.join(' '))
             exec {

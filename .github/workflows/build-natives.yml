@@ -88,7 +88,7 @@ jobs:
           # TODO: riscv64
           # Windows
           sudo apt install -y --force-yes mingw-w64 lib32z1
-      - name: Install PatchELF (verneed-fix)
+      - name: Install PatchELF (v0.19.3 + verneed-fix)
         run: |
           git clone https://github.com/gudzpoz/patchelf.git
           cd patchelf
@@ -97,6 +97,13 @@ jobs:
           ./configure
           make
           make check
+          mv src/patchelf src/patchelf-verneed
+          git checkout 2b4b49d36b62690860414dd127f567be4f1f3208
+          ./bootstrap.sh
+          ./configure
+          make
+          make check
+          `pwd`/src/patchelf-verneed --version
           `pwd`/src/patchelf --version
           echo "`pwd`/src" >> $GITHUB_PATH
       - name: Set up Gradle
@@ -116,7 +123,7 @@ jobs:
           export NDK_HOME=$ANDROID_NDK_LATEST_HOME
           ./gradlew jacocoTestReport
       - name: Upload test result
-        uses: codecov/codecov-action@v4
+        uses: codecov/codecov-action@v7
         with:
           files: >-
             ./lua51/build/reports/jacoco/report.xml,
@@ -232,7 +239,7 @@ jobs:
         run: |
           ./gradlew :android:assemble
       - name: AVD cache
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         id: avd-cache
         with:
           path: |
