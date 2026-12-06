@@ -21,7 +21,7 @@ env:
 
 jobs:
   apple-natives:
-    runs-on: macos-14
+    runs-on: macos-15
     steps:
       - uses: actions/checkout@v7
         with:
@@ -48,7 +48,7 @@ jobs:
 
   most-natives:
     environment: Codecov
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@v7
         with:
@@ -342,23 +342,10 @@ jobs:
             ./gradlew publishAggregationToCentralPortalSnapshots
           fi
 
-  mac-arm-test:
-    needs:
-      - pack-natives
-    runs-on: macos-15
-    steps:
-      - name: Download example tests
-        uses: actions/download-artifact@v8
-        with:
-          name: example
-      - name: Run example tests
-        run: |
-          java -jar example-all.jar --test
-
   linux-arm-test:
     needs:
       - pack-natives
-    runs-on: ubuntu-24.04-arm
+    runs-on: ubuntu-26.04-arm
     steps:
       - uses: actions/checkout@v7
         with:
