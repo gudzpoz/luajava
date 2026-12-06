@@ -49,7 +49,7 @@ class LuaScriptEngineFactoryTest {
     public void paramTest() {
         LuaScriptEngineFactory factory = new LuaScriptEngineFactory();
         assertEquals("Lua 5.4", factory.getEngineName());
-        assertEquals("5.4.8", factory.getEngineVersion());
+        assertEquals("5.4.9", factory.getEngineVersion());
         assertIterableEquals(Collections.singletonList("lua"), factory.getExtensions());
         List<String> mimeTypes = new ArrayList<>();
         mimeTypes.add("text/x-lua");
@@ -57,13 +57,13 @@ class LuaScriptEngineFactoryTest {
         assertIterableEquals(mimeTypes, factory.getMimeTypes());
         assertIterableEquals(Collections.singletonList("lua54"), factory.getNames());
         assertEquals("Lua", factory.getLanguageName());
-        assertEquals("5.4.8", factory.getLanguageVersion());
+        assertEquals("5.4.9", factory.getLanguageVersion());
 
         String[][] params = {
                 {"ENGINE", "Lua 5.4"},
-                {"ENGINE_VERSION", "5.4.8"},
+                {"ENGINE_VERSION", "5.4.9"},
                 {"LANGUAGE", "Lua"},
-                {"LANGUAGE_VERSION", "5.4.8"},
+                {"LANGUAGE_VERSION", "5.4.9"},
                 {"NAME", "lua54"},
                 {"THREADING", "THREAD-ISOLATED"},
                 {"NONSENSE", null},

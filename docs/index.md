@@ -62,11 +62,11 @@ Currently:
 
 | Lua 5.1 | Lua 5.2 | Lua 5.3 | Lua 5.4 | Lua 5.5 | LuaJIT | LuaJ        |
 |:-------:|:-------:|:-------:|:-------:|:--------|:------:|:-----------:|
-| 5.1.5   | 5.2.4   | 5.3.6   | 5.4.8   | 5.5.1   |  [`1edc3e5`]  | [LuaJ fork] |
+| 5.1.5   | 5.2.4   | 5.3.6   | 5.4.9   | 5.5.1   |  [`b82d612`]  | [LuaJ fork] |
 
 </div>
 
-[`1edc3e5`]: https://github.com/LuaJIT/LuaJIT/commits/1edc3e52b67eaf6ce5f809be8e17d6862594b8bc
+[`b82d612`]: https://github.com/LuaJIT/LuaJIT/commits/b82d612fe6d4d9901e63cb9fb9d7ddd201b03180
 
 [LuaJ fork]: https://github.com/wagyourtail/luaj
 
