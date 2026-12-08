@@ -150,6 +150,9 @@ void linkerConfig(BuildTarget it, Platform platform) {
         it.cFlags += ['-D_FORTIFY_SOURCE=0']
         it.cppFlags += ['-D_FORTIFY_SOURCE=0']
     }
+    if (it.os == Os.Windows) {
+        it.linkerFlags += "$projectDir/jni/scripts/luajit.def".toString()
+    }
 }
 
 apply plugin: 'com.badlogicgames.jnigen.jnigen-gradle'

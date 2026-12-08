@@ -12,6 +12,11 @@
 /* Disabling exception usage */
 #define LUA_USE_LONGJMP
 
+/* Export symbols on Windows */
+#if LJ_TARGET_WINDOWS && defined(LUA_CUSTOM_AMALG_H)
+#define LUA_BUILD_AS_DLL
+#endif
+
 /* Disabling "system" calls for iOS builds */
 #if LJ_NO_SYSTEM
 extern "C" {
