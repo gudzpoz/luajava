@@ -432,7 +432,7 @@ public abstract class AbstractLua implements Lua {
         index = toAbsoluteIndex(index);
         if (C.lua_istable(L, index) == 1) {
             C.lua_pushnil(L);
-            Map<Object, Object> map = new HashMap<>();
+            Map<Object, Object> map = new LinkedHashMap<>();
             while (C.lua_next(L, index) != 0) {
                 Object k = toObject(-2);
                 Object v = toObject(-1);
