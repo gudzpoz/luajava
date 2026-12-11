@@ -14,6 +14,11 @@ extern "C" {
 #define lvm_c
 
 #include "lua.h"
+LUA_API EMMYLUA_HOOK_ENTRY
+int (lua_pcallk) (lua_State *L, int nargs, int nresults, int errfunc,
+                  int ctx, lua_CFunction k);
+LUA_API EMMYLUA_HOOK_ENTRY
+int (lua_resume) (lua_State *L, lua_State *from, int narg);
 
 #include "lapi.c"
 #include "lcode.c"

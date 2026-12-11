@@ -12,10 +12,17 @@
 /* Disabling exception usage */
 #define LUA_USE_LONGJMP
 
+/* For #include "lua.h/luaconf.h" in amalgam builds. */
+#define LUA_CORE
+#define luaall_c
+
 /* Export symbols on Windows */
 #if LJ_TARGET_WINDOWS && defined(LUA_CUSTOM_AMALG_H)
 #define LUA_BUILD_AS_DLL
 #endif
+
+/* EmmyLua compatibility: do not inline hooked function calls */
+#define EMMYLUA_HOOK_ENTRY __attribute__((noinline, noclone))
 
 /* Disabling "system" calls for iOS builds */
 #if LJ_NO_SYSTEM
