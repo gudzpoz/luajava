@@ -6,10 +6,7 @@ import com.badlogic.gdx.jnigen.loader.SharedLibraryLoadRuntimeException;
 import com.badlogic.gdx.jnigen.loader.SharedLibraryLoader;
 import party.iroiro.luajava.LuaNatives;
 
-import java.io.File;
-import java.io.FileInputStream;
-import java.io.FileNotFoundException;
-import java.io.InputStream;
+import java.io.*;
 
 /**
  * A class support loading classes with {@code RTLD_GLOBAL}.
@@ -47,7 +44,7 @@ public class GlobalLibraryLoader {
     private static volatile int nativesLoaded = 0;
 
     private static InputStream readFile(String path) {
-        InputStream input = SharedLibraryLoader.class.getResourceAsStream("/" + path);
+        InputStream input = SharedLibraryLoader.class.getClassLoader().getResourceAsStream(path);
         if (input == null) {
             throw new SharedLibraryLoadRuntimeException("Unable to read file for extraction: " + path);
         }
@@ -61,6 +58,10 @@ public class GlobalLibraryLoader {
      * @return the extracted path
      */
     public static String load(String libraryName) {
+        if (HostDetection.os == Os.Windows) {
+            return loadWindows(libraryName);
+        }
+
         loader.load(libraryName);
         if (HostDetection.os == Os.IOS) {
             return "";
@@ -69,6 +70,7 @@ public class GlobalLibraryLoader {
         if (HostDetection.os == Os.Android) {
             return fileName;
         }
+
         String sourceCrc = loader.crc(readFile(fileName));
         File[] paths = {
                 new File(
@@ -86,6 +88,50 @@ public class GlobalLibraryLoader {
             }
         }
         throw new SharedLibraryLoadRuntimeException("Unable to locate the library path");
+    }
+
+    /**
+     * Loads a Lua library on Windows
+     *
+     * <p>
+     * On Windows, it seems that most libraries linked against Lua embed the DLL filename,
+     * which means we have to rename jnigen's {@code lua5164.dll} into {@code lua51.dll},
+     * for example.
+     * </p>
+     *
+     * @param libraryName the library name passed to {@link SharedLibraryLoader::load}
+     * @return the extracted file path, which is only used on Linux (RTLD) for now
+     */
+    private static String loadWindows(String libraryName) {
+        synchronized (SharedLibraryLoader.class) {
+            String sourcePath = loader.mapLibraryName(libraryName);
+            String sourceCrc = loader.crc(readFile(sourcePath));
+            File targetDir = new File(System.getProperty("java.io.tmpdir"), "libgdx/" + sourceCrc);
+            String targetName = libraryName + ".dll";
+            File targetFile = new File(targetDir, targetName);
+
+            if (SharedLibraryLoader.isLoaded(libraryName)) {
+                return targetFile.toString();
+            }
+            try {
+                if (!targetFile.exists()) {
+                    targetDir.mkdirs();
+                    try (InputStream in = readFile(sourcePath);
+                         FileOutputStream out = new FileOutputStream(targetFile)) {
+                        byte[] buf = new byte[4096];
+                        int len;
+                        while ((len = in.read(buf)) != -1) {
+                            out.write(buf, 0, len);
+                        }
+                    }
+                }
+                System.load(targetFile.getAbsolutePath());
+                SharedLibraryLoader.setLoaded(libraryName);
+                return targetFile.toString();
+            } catch (Throwable ex) {
+                throw new RuntimeException("Failed to load " + sourcePath + " as " + targetName, ex);
+            }
+        }
     }
 
     /**
