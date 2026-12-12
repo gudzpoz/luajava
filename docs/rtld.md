@@ -1,5 +1,7 @@
 # Using Binary Lua Libraries
 
+## POSIX Systems
+
 On POSIX systems, JVM loads dynamical libraries with `dlopen`.
 By default, it passes the `RTLD_LOCAL` flag to `dlopen`,
 making the imported symbols only visible to JVM,
@@ -40,3 +42,28 @@ To re-open the Lua library as global, you may do something like this:
 <<< ../example/src/test/java/party/iroiro/luajava/docs/RtldExampleTest.java#loadAsGlobalTest
 
 You only need to do this once per JVM, but it is safe to `loadAsGlobal` more than once.
+
+## Windows
+
+::: warning
+Windows support is even less tested. You're welcome to report any issues.
+:::
+
+On Windows, binary Lua libraries are usually linked against DLLs of certain Lua versions,
+when the filenames of the Lua DLLs (`lua51.dll`, `lua52.dll`, etc.) will be recorded.
+Unlike POSIX systems, for JVMs on Windows, there is no need for `RTLD_GLOBAL` calls;
+instead, you need to ensure the externaly libraries you use are linked against Lua
+with correct filenames. Currently, we use the following filenames on Windows:
+
+| Lua 5.1     | Lua 5.2     | Lua 5.3     | Lua 5.4     | Lua 5.5     | LuaJIT       |
+| `lua51.dll` | `lua52.dll` | `lua53.dll` | `lua54.dll` | `lua55.dll` | `luajit.dll` |
+
+::: tip
+However, sometimes LuaJIT produce `lua51.dll` since they should be API-compatible.
+If you plan to use libraries linked against Lua 5.1 with LuaJIT,
+you may customize the runtime DLL names with the Java system property `LUAJAVA_WINDOWS_DLL_NAMES`:
+
+```console
+$ java -DLUAJAVA_WINDOWS_DLL_NAMES=luajit=lua51.dll;lua51=lua51.actual.dll -jar example-all.jar
+```
+:::
