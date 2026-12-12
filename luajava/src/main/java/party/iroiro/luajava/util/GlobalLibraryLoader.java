@@ -90,6 +90,19 @@ public class GlobalLibraryLoader {
         throw new SharedLibraryLoadRuntimeException("Unable to locate the library path");
     }
 
+    private static String getDllName(String libraryName) {
+        String names = System.getProperty("LUAJAVA_WINDOWS_DLL_NAMES");
+        if (names != null) {
+            int start = names.indexOf(libraryName + "=");
+            if (start != -1) {
+                start += libraryName.length() + 1;
+                int end = names.indexOf(';', start);
+                return names.substring(start, end == -1 ? names.length() : end);
+            }
+        }
+        return libraryName + ".dll";
+    }
+
     /**
      * Loads a Lua library on Windows
      *
@@ -107,7 +120,7 @@ public class GlobalLibraryLoader {
             String sourcePath = loader.mapLibraryName(libraryName);
             String sourceCrc = loader.crc(readFile(sourcePath));
             File targetDir = new File(System.getProperty("java.io.tmpdir"), "libgdx/" + sourceCrc);
-            String targetName = libraryName + ".dll";
+            String targetName = getDllName(libraryName);
             File targetFile = new File(targetDir, targetName);
 
             if (SharedLibraryLoader.isLoaded(libraryName)) {
