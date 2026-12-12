@@ -5,8 +5,6 @@ import org.jline.reader.Highlighter;
 import org.jline.reader.LineReader;
 import org.jline.utils.AttributedString;
 
-import java.util.regex.Pattern;
-
 public class LuaHighlighter implements Highlighter {
     private final SyntaxHighlighter highlighter;
 
@@ -21,13 +19,5 @@ public class LuaHighlighter implements Highlighter {
     @Override
     public AttributedString highlight(LineReader reader, String buffer) {
         return highlighter.highlight(buffer);
-    }
-
-    @Override
-    public void setErrorPattern(Pattern errorPattern) {
-    }
-
-    @Override
-    public void setErrorIndex(int errorIndex) {
     }
 }

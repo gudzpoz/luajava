@@ -46,7 +46,6 @@ public class Console implements Callable<Integer> {
 
     public static void main(String[] args) {
         try (Terminal terminal = TerminalBuilder.builder()
-                .jansi(true)
                 .nativeSignals(true)
                 .build()
         ) {

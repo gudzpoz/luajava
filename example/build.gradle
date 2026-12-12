@@ -14,7 +14,7 @@ repositories {
 }
 
 ext {
-    jlineVersion = '3.30.6'
+    jlineVersion = '3.30.17'
     jUnitVersion = '5.10.2'
 }
 
@@ -51,7 +51,6 @@ dependencies {
     implementation "org.jline:jline-console:$jlineVersion"
     implementation "org.jline:jline-terminal:$jlineVersion"
     implementation "org.jline:jline-builtins:$jlineVersion"
-    implementation "org.jline:jline-terminal-jansi:$jlineVersion"
     testImplementation "org.junit.jupiter:junit-jupiter-api:$jUnitVersion"
     testImplementation "org.junit.jupiter:junit-jupiter-params:$jUnitVersion"
     testRuntimeOnly "org.junit.jupiter:junit-jupiter-engine:$jUnitVersion"
