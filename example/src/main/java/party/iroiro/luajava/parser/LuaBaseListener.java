@@ -1,4 +1,4 @@
-// Generated from Lua.g4 by ANTLR 4.13.0
+// Generated from example/src/main/resources/Lua.g4 by ANTLR 4.13.2
 package party.iroiro.luajava.parser;
 
 import org.antlr.v4.runtime.ParserRuleContext;

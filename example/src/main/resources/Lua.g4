@@ -46,6 +46,10 @@ Tested by Kazunori Sakamoto with Test suite for Lua 5.2 (http://www.lua.org/test
 Tested by Alexander Alexeev with Test suite for Lua 5.3 http://www.lua.org/tests/lua-5.3.2-tests.tar.gz
 */
 
+// antlr4 -o example/src/main/java/party/iroiro/luajava/parser \
+//   -package party.iroiro.luajava.parser -Xexact-output-dir   \
+//   example/src/main/resources/Lua.g4
+
 grammar Lua;
 
 chunk
