@@ -25,14 +25,23 @@ synchronized (L.getMainState()) {
     }
 
     @Test
-    public void differentStatesTest() {
+    public void differentStatesTest() throws InterruptedException {
 // #region differentStatesTest
 Lua L = new LuaJit();
 Lua J = new LuaJit();
 // No synchronization needed at all
-new Thread(new Worker(L)).start();
-new Thread(new Worker(J)).start();
+Thread t1 = new Thread(new Worker(L));
+Thread t2 = new Thread(new Worker(J));
+t1.start();
+t2.start();
 // #endregion differentStatesTest
+try {
+    t1.join();
+    t2.join();
+} finally {
+    L.close();
+    J.close();
+}
     }
 
     private Lua getSharedLua() {
@@ -40,18 +49,26 @@ return L;
     }
 
     @Test
-    public void sameStateTest() {
+    public void sameStateTest() throws InterruptedException {
 // #region sameStateTest
 Lua mainState = new LuaJit();
 Lua subThread = mainState.newThread();
 // Now the two workers need some synchronization mechanism
-new Thread(new Worker(mainState)).start();
-new Thread(new Worker(subThread)).start();
+Thread t1 = new Thread(new SynchronizedWorker(mainState));
+Thread t2 = new Thread(new SynchronizedWorker(subThread));
+t1.start();
+t2.start();
 // #endregion sameStateTest
+try {
+    t1.join();
+    t2.join();
+} finally {
+    mainState.close();
+}
     }
 
     private static class Worker implements Runnable {
-private final Lua L;
+protected final Lua L;
 
 public Worker(Lua L) {
     this.L = L;
@@ -60,6 +77,19 @@ public Worker(Lua L) {
 @Override
 public void run() {
     L.run("a = a and a + 1 or 1");
+}
+    }
+
+    private static class SynchronizedWorker extends Worker {
+public SynchronizedWorker(Lua L) {
+    super(L);
+}
+
+@Override
+public void run() {
+    synchronized (L.getMainState()) {
+        super.run();
+    }
 }
     }
 }

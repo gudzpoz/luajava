@@ -9,7 +9,7 @@
 [![Build Status](https://github.com/gudzpoz/luajava/actions/workflows/docs.yml/badge.svg)](https://github.com/gudzpoz/luajava/actions/workflows/docs.yml)
 [![Document Version](https://img.shields.io/github/package-json/v/gudzpoz/luajava?filename=docs%2Fpackage.json&label=Documentation)](https://luajava.iroiro.party/)
 
-[![Hello World Example](./docs/.vuepress/public/hello.svg)](https://luajava.iroiro.party/examples/hello-world-mod.html)
+[![Hello World Example](./docs/public/hello.svg)](https://luajava.iroiro.party/examples/hello-world-mod.html)
 
 - [LuaJava](#luajava)
   - [About](#about)
