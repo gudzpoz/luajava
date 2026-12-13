@@ -23,7 +23,7 @@ myProxyInstance = Proxy:newProxyInstance(
   interfaces,
   function() end
 )
-assertThrows('No a LuaProxy backed object', java.unwrap, myProxyInstance)
+assertThrows('Not a LuaProxy backed object', java.unwrap, myProxyInstance)
 
 Lua54 = java.import('party.iroiro.luajava.lua54.Lua54')
 Lua = java.import('party.iroiro.luajava.Lua')

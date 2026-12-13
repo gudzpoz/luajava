@@ -71,7 +71,7 @@ public abstract class JuaAPI {
                 }
                 L.push("Proxied table is on different states");
             } else {
-                L.push("No a LuaProxy backed object");
+                L.push("Not a LuaProxy backed object");
             }
             return -1;
         } catch (IllegalArgumentException | SecurityException e) {
@@ -137,7 +137,7 @@ public abstract class JuaAPI {
                 Class<?> clazz = ClassUtils.forName(className);
                 cached = clazz.getDeclaredMethod(methodName, Lua.class);
             }
-            if (cached.getReturnType() == int.class) {
+            if (cached.getReturnType() == int.class && Modifier.isStatic(cached.getModifiers())) {
                 JAVA_LIB_CACHE.put(className, methodName, cached);
                 Method method = cached;
                 //noinspection Convert2Lambda
@@ -146,7 +146,7 @@ public abstract class JuaAPI {
                     public int __call(Lua l) {
                         try {
                             return (Integer) method.invoke(null, l);
-                        } catch (IllegalAccessException e) {
+                        } catch (IllegalAccessException | IllegalArgumentException | NullPointerException e) {
                             return l.error(e);
                         } catch (InvocationTargetException e) {
                             return l.error(e.getCause());
@@ -156,7 +156,7 @@ public abstract class JuaAPI {
                 return 1;
             } else {
                 L.pushNil();
-                L.push("\n  no method '" + methodName + "': not returning int values");
+                L.push("\n  no method '" + methodName + "': not a static method returning int values");
                 return 2;
             }
         } catch (ClassNotFoundException | NoSuchMethodException ignored) {
@@ -189,9 +189,13 @@ public abstract class JuaAPI {
                 return -1;
             }
         }
-        Object o = L.createProxy(classes.toArray(new Class[0]), Lua.Conversion.SEMI);
-        L.pushJavaObject(o);
-        return 1;
+        try {
+            Object o = L.createProxy(classes.toArray(new Class[0]), Lua.Conversion.SEMI);
+            L.pushJavaObject(o);
+            return 1;
+        } catch (IllegalArgumentException e) {
+            return L.error(e);
+        }
     }
 
     /**
@@ -651,13 +655,19 @@ public abstract class JuaAPI {
         if (methods == null) {
             List<Method> namedMethods = new ArrayList<>();
             Class<?> publicClass = clazz;
-            while (!Modifier.isPublic(publicClass.getModifiers())) {
+            while (publicClass != null && !Modifier.isPublic(publicClass.getModifiers())) {
                 publicClass = publicClass.getSuperclass();
             }
-            addNameMatching(publicClass, name, namedMethods);
+            if (publicClass != null) {
+                addNameMatching(publicClass, name, namedMethods);
+            }
             if (namedMethods.isEmpty()) {
-                for (Class<?> i : clazz.getInterfaces()) {
-                    addNameMatching(i, name, namedMethods);
+                Class<?> cur = clazz;
+                while (cur != null) {
+                    for (Class<?> i : cur.getInterfaces()) {
+                        addNameMatching(i, name, namedMethods);
+                    }
+                    cur = cur.getSuperclass();
                 }
             }
             methods = namedMethods.toArray(new Method[0]);
@@ -728,7 +738,7 @@ public abstract class JuaAPI {
         if (method != null) {
             Object[] objects = new Object[paramCount];
             if (matchMethod(L, new Method[]{method}, METHOD_WRAPPER, stackInfo, objects) != null) {
-                if (clazz.isInterface()) {
+                if (clazz.isInterface() && !Modifier.isStatic(method.getModifiers())) {
                     return specialInvoke(L, method, obj, objects);
                 } else {
                     return methodInvoke(L, method, obj, objects);
@@ -782,7 +792,7 @@ public abstract class JuaAPI {
         Object ret;
         try {
             ret = method.invoke(obj, objects);
-        } catch (IllegalAccessException e) {
+        } catch (IllegalAccessException | IllegalArgumentException | NullPointerException e) {
             return L.error(e);
         } catch (InvocationTargetException e) {
             return L.error(e.getCause());
@@ -893,7 +903,7 @@ public abstract class JuaAPI {
         } catch (NoSuchFieldException e) {
             OBJECT_FIELD_CACHE.put(clazz, name, new OptionalField(null));
             return L.error(e);
-        } catch (IllegalAccessException | IllegalArgumentException e) {
+        } catch (IllegalAccessException | IllegalArgumentException | NullPointerException e) {
             return L.error(e);
         }
     }
@@ -1074,9 +1084,6 @@ public abstract class JuaAPI {
             String descriptor = ClassUtils.getLuaFunctionalDescriptor(clazz);
             if (descriptor != null) {
                 L.pushValue(index);
-                L.createTable(0, 1);
-                L.insert(L.getTop() - 1);
-                L.setField(-2, descriptor);
                 return L.createProxy(new Class[]{clazz}, Lua.Conversion.SEMI);
             }
         }

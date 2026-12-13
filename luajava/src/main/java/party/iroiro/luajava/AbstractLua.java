@@ -854,6 +854,9 @@ public abstract class AbstractLua implements Lua {
     @Override
     public Object createProxy(Class<?>[] interfaces, Conversion degree)
             throws IllegalArgumentException {
+        if (getTop() == 0) {
+            throw new IllegalArgumentException("Expecting a table / function on the stack");
+        }
         if (interfaces.length >= 1) {
             switch (Objects.requireNonNull(type(-1))) {
                 case FUNCTION:
@@ -872,8 +875,12 @@ public abstract class AbstractLua implements Lua {
                         assert mainThread.recordedReferences != null;
                         mainThread.recordedReferences.put(proxy.getReference(),
                                 new LuaReference<>(proxy, mainThread.recyclableReferences));
+                        ClassLoader classLoader = interfaces[0].getClassLoader();
+                        if (classLoader == null) {
+                            classLoader = ClassUtils.getDefaultClassLoader();
+                        }
                         return Proxy.newProxyInstance(
-                                ClassUtils.getDefaultClassLoader(),
+                                classLoader,
                                 interfaces,
                                 proxy
                         );
