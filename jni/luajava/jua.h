@@ -110,8 +110,7 @@ inline bool checkIfError (JNIEnv * env, lua_State * L) {
   }
   luaJ_pushobject(env, L, (jobject) e);
   lua_setfield(L, LUA_REGISTRYINDEX, GLOBAL_THROWABLE);
-  // https://stackoverflow.com/q/33481144/17780636
-  // env->DeleteLocalRef(e);
+  env->DeleteLocalRef(e);
   return true;
 }
 
