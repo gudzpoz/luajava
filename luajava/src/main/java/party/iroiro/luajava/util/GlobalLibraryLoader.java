@@ -7,6 +7,8 @@ import com.badlogic.gdx.jnigen.loader.SharedLibraryLoader;
 import party.iroiro.luajava.LuaNatives;
 
 import java.io.*;
+import java.util.HashSet;
+import java.util.Set;
 
 /**
  * A class support loading classes with {@code RTLD_GLOBAL}.
@@ -40,8 +42,8 @@ import java.io.*;
  */
 public class GlobalLibraryLoader {
     private final static SharedLibraryLoader loader = new SharedLibraryLoader();
-    private static volatile Class<? extends LuaNatives> loadedNatives = null;
-    private static volatile int nativesLoaded = 0;
+    private static final Set<Class<? extends LuaNatives>> loadedNatives = new HashSet<>();
+    private static Class<? extends LuaNatives> globalNative = null;
 
     private static InputStream readFile(String path) {
         InputStream input = SharedLibraryLoader.class.getClassLoader().getResourceAsStream(path);
@@ -78,26 +80,39 @@ public class GlobalLibraryLoader {
                         + System.getProperty("user.name") + "/" + sourceCrc,
                         fileName
                 ),
+                new File(
+                        System.getProperty("user.home") + "/.libgdx/" + sourceCrc,
+                        fileName
+                ),
+                new File(".temp/" + sourceCrc, fileName),
         };
         for (File path : paths) {
-            try {
-                if (path.exists() && sourceCrc.equals(loader.crc(new FileInputStream(path)))) {
-                    return path.toString();
-                }
-            } catch (FileNotFoundException ignored) {
+            if (isMatchingFile(path, sourceCrc)) {
+                return path.toString();
             }
         }
         throw new SharedLibraryLoadRuntimeException("Unable to locate the library path");
     }
 
+    private static boolean isMatchingFile(File path, String sourceCrc) {
+        if (!path.exists()) {
+            return false;
+        }
+        try (FileInputStream in = new FileInputStream(path)) {
+            return sourceCrc.equals(loader.crc(in));
+        } catch (IOException ignored) {
+            return false;
+        }
+    }
+
     private static String getDllName(String libraryName) {
         String names = System.getProperty("LUAJAVA_WINDOWS_DLL_NAMES");
         if (names != null) {
-            int start = names.indexOf(libraryName + "=");
-            if (start != -1) {
-                start += libraryName.length() + 1;
-                int end = names.indexOf(';', start);
-                return names.substring(start, end == -1 ? names.length() : end);
+            String prefix = libraryName + "=";
+            for (String entry : names.split(";")) {
+                if (entry.startsWith(prefix)) {
+                    return entry.substring(prefix.length());
+                }
             }
         }
         return libraryName + ".dll";
@@ -119,7 +134,10 @@ public class GlobalLibraryLoader {
         synchronized (SharedLibraryLoader.class) {
             String sourcePath = loader.mapLibraryName(libraryName);
             String sourceCrc = loader.crc(readFile(sourcePath));
-            File targetDir = new File(System.getProperty("java.io.tmpdir"), "libgdx/" + sourceCrc);
+            File targetDir = new File(
+                    System.getProperty("java.io.tmpdir"),
+                    "libgdx" + System.getProperty("user.name") + "/" + sourceCrc
+            );
             String targetName = getDllName(libraryName);
             File targetFile = new File(targetDir, targetName);
 
@@ -127,14 +145,27 @@ public class GlobalLibraryLoader {
                 return targetFile.toString();
             }
             try {
-                if (!targetFile.exists()) {
+                if (!isMatchingFile(targetFile, sourceCrc)) {
                     targetDir.mkdirs();
-                    try (InputStream in = readFile(sourcePath);
-                         FileOutputStream out = new FileOutputStream(targetFile)) {
-                        byte[] buf = new byte[4096];
-                        int len;
-                        while ((len = in.read(buf)) != -1) {
-                            out.write(buf, 0, len);
+                    File tmpFile = File.createTempFile(targetName + ".", ".tmp", targetDir);
+                    try {
+                        try (InputStream in = readFile(sourcePath);
+                             FileOutputStream out = new FileOutputStream(tmpFile)) {
+                            byte[] buf = new byte[4096];
+                            int len;
+                            while ((len = in.read(buf)) != -1) {
+                                out.write(buf, 0, len);
+                            }
+                        }
+                        if (!tmpFile.renameTo(targetFile) && !isMatchingFile(targetFile, sourceCrc)) {
+                            targetFile.delete();
+                            if (!tmpFile.renameTo(targetFile) && !isMatchingFile(targetFile, sourceCrc)) {
+                                throw new IOException("Unable to move extracted library to " + targetFile);
+                            }
+                        }
+                    } finally {
+                        if (tmpFile.exists()) {
+                            tmpFile.delete();
                         }
                     }
                 }
@@ -150,46 +181,37 @@ public class GlobalLibraryLoader {
     /**
      * Marks natives of a certain version as loaded, used to prevent JVM crashes from incompatible symbols.
      *
-     * <ul>
-     *     <li>{@code loadedNatives == null && nativesLoaded == 0}: None loaded.</li>
-     *     <li>{@code loadedNatives != null && nativesLoaded > 0}: Some loaded.</li>
-     *     <li>{@code loadedNatives != null && nativesLoaded == 0}: Global loaded.</li>
-     *     <li>{@code loadedNatives == null && nativesLoaded > 0}: Never.</li>
-     * </ul>
-     *
      * @param natives the natives to be loaded
-     * @param global  whether the natives are
+     * @param global  whether the natives are to be loaded globally
      */
     public synchronized static void register(Class<? extends LuaNatives> natives, boolean global) {
-        if (loadedNatives == null && nativesLoaded == 0) {
-            loadedNatives = natives;
-            nativesLoaded = global ? 0 : 1;
-            return;
-        }
         if (global) {
-            if (loadedNatives == natives && nativesLoaded == 1) {
-                // Natives already loaded either:
-                // - as the only RTLD_LOCAL library,
-                // - or with RTLD_GLOBAL.
-                nativesLoaded = 0;
+            if (globalNative == natives) {
                 return;
             }
-            // Other natives already loaded, rejecting making it global.
-            throw new SharedLibraryLoadRuntimeException(
-                    "Library " + loadedNatives.getName()
-                    + " already loaded when loading " + natives.getName() + " globally"
-            );
-        } else {
-            if (loadedNatives != null && nativesLoaded == 0 && loadedNatives != natives) {
-                // Global library already loaded.
+            if (globalNative != null) {
                 throw new SharedLibraryLoadRuntimeException(
-                        "Global library " + loadedNatives.getName()
+                        "Global library " + globalNative.getName()
+                        + " already loaded when loading " + natives.getName() + " globally"
+                );
+            }
+            if (loadedNatives.size() > 1 || (loadedNatives.size() == 1 && !loadedNatives.contains(natives))) {
+                Class<? extends LuaNatives> other = loadedNatives.iterator().next();
+                throw new SharedLibraryLoadRuntimeException(
+                        "Library " + other.getName()
+                        + " already loaded when loading " + natives.getName() + " globally"
+                );
+            }
+            loadedNatives.add(natives);
+            globalNative = natives;
+        } else {
+            if (globalNative != null && globalNative != natives) {
+                throw new SharedLibraryLoadRuntimeException(
+                        "Global library " + globalNative.getName()
                         + " already loaded when loading " + natives.getName()
                 );
             }
-            // Already loaded as global, or all others loaded as local.
-            loadedNatives = natives;
-            nativesLoaded++;
+            loadedNatives.add(natives);
         }
     }
 }
