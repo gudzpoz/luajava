@@ -164,11 +164,12 @@ public class LuaJState {
     }
 
     public Throwable getError() {
-        return (Throwable) globals.get(Lua.GLOBAL_THROWABLE).touserdata();
+        Object o = registry.get(Lua.GLOBAL_THROWABLE).touserdata();
+        return o instanceof Throwable ? (Throwable) o : null;
     }
 
     public void setError(Throwable e) {
-        globals.set(Lua.GLOBAL_THROWABLE, e == null
+        registry.set(Lua.GLOBAL_THROWABLE, e == null
                 ? LuaValue.NIL
                 : new JavaObject(unwrapLuaError(e), jObjectMetatable, address));
     }

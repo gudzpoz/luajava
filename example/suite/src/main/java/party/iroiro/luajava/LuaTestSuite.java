@@ -555,7 +555,7 @@ public class LuaTestSuite<T extends AbstractLua> {
 
     private void testException() {
         L.push(new Object(), SEMI);
-        L.setGlobal(Lua.GLOBAL_THROWABLE);
+        L.setField(L.getLuaNatives().getRegistryIndex(), Lua.GLOBAL_THROWABLE);
         assertNull(L.getJavaError());
         String message = "Unexpected exception";
         L.push(L -> {

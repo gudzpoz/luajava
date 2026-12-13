@@ -933,7 +933,7 @@ public abstract class AbstractLua implements Lua {
 
     @Override
     public @Nullable Throwable getJavaError() {
-        getGlobal(GLOBAL_THROWABLE);
+        getField(C.getRegistryIndex(), GLOBAL_THROWABLE);
         Object o = toJavaObject(-1);
         pop(1);
         if (o instanceof Throwable) {
@@ -947,11 +947,11 @@ public abstract class AbstractLua implements Lua {
     public int error(@Nullable Throwable e) {
         if (e == null) {
             pushNil();
-            setGlobal(GLOBAL_THROWABLE);
+            setField(C.getRegistryIndex(), GLOBAL_THROWABLE);
             return 0;
         }
         pushJavaObject(e);
-        setGlobal(GLOBAL_THROWABLE);
+        setField(C.getRegistryIndex(), GLOBAL_THROWABLE);
         push(e.toString());
         return -1;
     }

@@ -116,7 +116,7 @@ static int javaArray(lua_State * L) {
 }
 
 static int javaCaught(lua_State * L) {
-  lua_getglobal(L, GLOBAL_THROWABLE);
+  lua_getfield(L, LUA_REGISTRYINDEX, GLOBAL_THROWABLE);
   return 1;
 }
 
