@@ -1,3 +1,25 @@
+/*
+ * Copyright (C) 2022 the original author or authors.
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a copy
+ * of this software and associated documentation files (the "Software"), to deal
+ * in the Software without restriction, including without limitation the rights
+ * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+ * copies of the Software, and to permit persons to whom the Software is
+ * furnished to do so, subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice shall be included in all
+ * copies or substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+ * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+ * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+ * SOFTWARE.
+ */
+
 package party.iroiro.luajava.lua55;
 
 /**
@@ -28,15 +50,15 @@ public abstract class Lua55Consts {
 
     /**
      * Generated from lua55/jni/lua55/lua.h (line 22):
-     * <pre><code>#define LUA_VERSION_RELEASE_N	0</code></pre>
+     * <pre><code>#define LUA_VERSION_RELEASE_N	1</code></pre>
      */
-    public static final int LUA_VERSION_RELEASE_N = 0;
+    public static final int LUA_VERSION_RELEASE_N = 1;
 
     /**
      * Generated from lua55/jni/lua55/lua.h (line 32):
      * <pre><code>#define LUA_SIGNATURE	"\x1bLua"</code></pre>
      */
-    public static final String LUA_SIGNATURE = "\033Lua";
+    public static final String LUA_SIGNATURE = "\u001bLua";
 
     /**
      * Generated from lua55/jni/lua55/lua.h (line 35):
@@ -373,6 +395,12 @@ public abstract class Lua55Consts {
      * <pre><code>#define LUA_GNAME	"_G"</code></pre>
      */
     public static final String LUA_GNAME = "_G";
+
+    /**
+     * Generated from lua55/jni/lua55/lauxlib.h (line 574):
+     * <pre><code>#define LUA_ERRFILE     (LUA_ERRERR+1)</code></pre>
+     */
+    public static final int LUA_ERRFILE = (LUA_ERRERR+1);
 
     /**
      * Generated from lua55/jni/lua55/lauxlib.h (line 578):

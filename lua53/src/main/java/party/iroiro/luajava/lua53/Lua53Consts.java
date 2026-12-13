@@ -379,6 +379,12 @@ public abstract class Lua53Consts {
     public static final int LUA_HOOKTAILCALL = 4;
 
     /**
+     * Generated from lua53/jni/lua53/lauxlib.h (line 505):
+     * <pre><code>#define LUA_ERRFILE     (LUA_ERRERR+1)</code></pre>
+     */
+    public static final int LUA_ERRFILE = (LUA_ERRERR+1);
+
+    /**
      * Generated from lua53/jni/lua53/lauxlib.h (line 509):
      * <pre><code>#define LUA_LOADED_TABLE	"_LOADED"</code></pre>
      */

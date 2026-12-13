@@ -277,6 +277,12 @@ public abstract class LuaJitConsts {
     public static final int LUA_HOOKTAILRET = 4;
 
     /**
+     * Generated from luajit/jni/luajit/src/lauxlib.h (line 421):
+     * <pre><code>#define LUA_ERRFILE     (LUA_ERRERR+1)</code></pre>
+     */
+    public static final int LUA_ERRFILE = (LUA_ERRERR+1);
+
+    /**
      * Generated from luajit/jni/luajit/src/lauxlib.h (line 461):
      * <pre><code>#define LUA_NOREF       (-2)</code></pre>
      */
