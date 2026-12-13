@@ -28,7 +28,7 @@ inline int jInvokeObject(lua_State * L, jmethodID methodID,
     ret = env->CallStaticIntMethod(juaapi_class, methodID,
                                    (jint) stateIndex, data, NULL, paramInfo);
   } else {
-    jstring str = env->NewStringUTF(name);
+    jstring str = luaJ_newstring(env, name);
     ret = env->CallStaticIntMethod(juaapi_class, methodID,
                                    (jint) stateIndex, data, str, paramInfo);
     env->DeleteLocalRef(str);
@@ -48,7 +48,7 @@ inline int jIndex(lua_State * L, const char * reg, jmethodID methodID, lua_CFunc
   const char * name = luaL_checkstring(L, 2);
   JNIEnv * env = getJNIEnv(L);
   int stateIndex = getStateIndex(L);
-  jstring str = env->NewStringUTF(name);
+  jstring str = luaJ_newstring(env, name);
   jint retVal = env->CallStaticIntMethod(juaapi_class, methodID, (jint) stateIndex, *data, str);
   env->DeleteLocalRef(str);
   if (retVal == -1 || env->ExceptionCheck()) {
@@ -181,8 +181,8 @@ inline int jSigInvoke(lua_State * L, const char * reg, jmethodID methodID) {
   JNIEnv * env = getJNIEnv(L);
   int stateIndex = getStateIndex(L);
 
-  jstring nameS = env->NewStringUTF(name);
-  jstring signatureS = signature == NULL ? NULL : env->NewStringUTF(signature);
+  jstring nameS = luaJ_newstring(env, name);
+  jstring signatureS = signature == NULL ? NULL : luaJ_newstring(env, signature);
   int ret = env->CallStaticIntMethod(juaapi_class, methodID,
                                      (jint) stateIndex, *data, nameS,
                                      signatureS, gatherParamInfo(L, lua_gettop(L)));
@@ -214,7 +214,7 @@ int jmoduleLoad(lua_State * L) {
   JNIEnv * env = getJNIEnv(L);
   int stateIndex = getStateIndex(L);
   const char * name = luaL_checkstring(L, 1);
-  jstring moduleName = env->NewStringUTF(name);
+  jstring moduleName = luaJ_newstring(env, name);
   int ret = env->CallStaticIntMethod(juaapi_class, juaapi_load,
                                      (jint) stateIndex, moduleName);
   env->DeleteLocalRef(moduleName);
@@ -226,7 +226,7 @@ int jloadModule(lua_State * L) {
   JNIEnv * env = getJNIEnv(L);
   int stateIndex = getStateIndex(L);
   const char * name = luaL_checkstring(L, 1);
-  jstring moduleName = env->NewStringUTF(name);
+  jstring moduleName = luaJ_newstring(env, name);
   env->CallStaticIntMethod(juaapi_class, juaapi_loadmodule,
                            (jint) stateIndex, moduleName);
   env->DeleteLocalRef(moduleName);

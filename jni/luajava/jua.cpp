@@ -8,6 +8,7 @@
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 
 #include "mobile-nosys.h"
 #if LJ_TARGET_DLOPEN
@@ -635,4 +636,67 @@ jobject luaJ_todirectbuffer(lua_State * L, int i) {
     return NULL;
   }
   return buffer;
+}
+
+/**
+ * JNIEnv->NewStringUTF assumes modified UTF-8. However, most strings in Lua are UTF-8
+ * (or maybe other encodings, but, anyway, never modified UTF-8).
+ * So we manually convert from UTF-8 to Java strings here.
+ */
+jstring luaJ_newstring(JNIEnv * env, const char * str) {
+  if (str == NULL) {
+    return NULL;
+  }
+  const unsigned char * p = (const unsigned char *) str;
+  while (*p != 0 && *p < 0x80) {
+    p++;
+  }
+  if (*p == 0) {
+    return env->NewStringUTF(str);
+  }
+
+  size_t byteLen = (size_t) (p - (const unsigned char *) str) + strlen((const char *) p);
+  jchar stackBuf[256] = {};
+  jchar * buf = byteLen <= 256 ? stackBuf : (jchar *) malloc(byteLen * sizeof(jchar));
+  if (buf == NULL) {
+    return NULL;
+  }
+
+  jsize outLen = 0;
+  const unsigned char * s = (const unsigned char *) str;
+  const unsigned char * end = s + byteLen;
+  while (s < end) {
+    unsigned char b0 = *s;
+    if (b0 < 0x80) {
+      buf[outLen++] = (jchar) b0;
+      s += 1;
+    } else if ((b0 & 0xE0) == 0xC0 && s + 1 < end && (s[1] & 0xC0) == 0x80) {
+      uint32_t cp = ((uint32_t) (b0 & 0x1F) << 6) | (uint32_t) (s[1] & 0x3F);
+      buf[outLen++] = (jchar) cp;
+      s += 2;
+    } else if ((b0 & 0xF0) == 0xE0 && s + 2 < end && (s[1] & 0xC0) == 0x80 && (s[2] & 0xC0) == 0x80) {
+      uint32_t cp = ((uint32_t) (b0 & 0x0F) << 12) | ((uint32_t) (s[1] & 0x3F) << 6) | (uint32_t) (s[2] & 0x3F);
+      buf[outLen++] = (jchar) cp;
+      s += 3;
+    } else if ((b0 & 0xF8) == 0xF0 && s + 3 < end && (s[1] & 0xC0) == 0x80 && (s[2] & 0xC0) == 0x80 && (s[3] & 0xC0) == 0x80) {
+      uint32_t cp = ((uint32_t) (b0 & 0x07) << 18) | ((uint32_t) (s[1] & 0x3F) << 12) | ((uint32_t) (s[2] & 0x3F) << 6) | (uint32_t) (s[3] & 0x3F);
+      if (cp >= 0x10000 && cp <= 0x10FFFF) {
+        cp -= 0x10000;
+        buf[outLen++] = (jchar) (0xD800 + (cp >> 10));
+        buf[outLen++] = (jchar) (0xDC00 + (cp & 0x3FF));
+      } else {
+        buf[outLen++] = 0xFFFD;
+      }
+      s += 4;
+    } else {
+      buf[outLen++] = 0xFFFD;
+      s += 1;
+    }
+  }
+
+  jstring result = env->NewString(buf, outLen);
+  if (buf != stackBuf) {
+    free(buf);
+  }
+  return result;
 }

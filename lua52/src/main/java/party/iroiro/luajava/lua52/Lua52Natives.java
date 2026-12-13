@@ -154,7 +154,9 @@ public class Lua52Natives implements LuaNatives {
      */
     public void loadAsGlobal() {
         GlobalLibraryLoader.register(this.getClass(), true);
-        reopenGlobal(loaded.get());
+        if (reopenGlobal(loaded.get()) != 0) {
+            throw new IllegalStateException("Unable to reopen library globally: " + loaded.get());
+        }
     }
 
     private native int reopenGlobal(String file); /*
@@ -1796,7 +1798,7 @@ public class Lua52Natives implements LuaNatives {
         lua_State * L = (lua_State *) ptr;
 
         const char * returnValueReceiver = (const char *) lua_pushstring((lua_State *) L, (const char *) s);
-        return env->NewStringUTF(returnValueReceiver);
+        return luaJ_newstring(env, returnValueReceiver);
     */
 
 
@@ -2807,7 +2809,7 @@ public class Lua52Natives implements LuaNatives {
         lua_State * L = (lua_State *) ptr;
 
         const char * returnValueReceiver = (const char *) lua_tostring((lua_State *) L, (int) index);
-        return env->NewStringUTF(returnValueReceiver);
+        return luaJ_newstring(env, returnValueReceiver);
     */
 
 
@@ -3009,7 +3011,7 @@ public class Lua52Natives implements LuaNatives {
         lua_State * L = (lua_State *) ptr;
 
         const char * returnValueReceiver = (const char *) lua_typename((lua_State *) L, (int) tp);
-        return env->NewStringUTF(returnValueReceiver);
+        return luaJ_newstring(env, returnValueReceiver);
     */
 
 
@@ -3221,7 +3223,7 @@ public class Lua52Natives implements LuaNatives {
         lua_State * L = (lua_State *) ptr;
 
         const char * returnValueReceiver = (const char *) lua_getupvalue((lua_State *) L, (int) funcindex, (int) n);
-        return env->NewStringUTF(returnValueReceiver);
+        return luaJ_newstring(env, returnValueReceiver);
     */
 
 
@@ -3259,7 +3261,7 @@ public class Lua52Natives implements LuaNatives {
         lua_State * L = (lua_State *) ptr;
 
         const char * returnValueReceiver = (const char *) lua_setupvalue((lua_State *) L, (int) funcindex, (int) n);
-        return env->NewStringUTF(returnValueReceiver);
+        return luaJ_newstring(env, returnValueReceiver);
     */
 
 
@@ -3615,7 +3617,7 @@ public class Lua52Natives implements LuaNatives {
         lua_State * L = (lua_State *) ptr;
 
         const char * returnValueReceiver = (const char *) luaL_gsub((lua_State *) L, (const char *) s, (const char *) p, (const char *) r);
-        return env->NewStringUTF(returnValueReceiver);
+        return luaJ_newstring(env, returnValueReceiver);
     */
 
 
@@ -3755,6 +3757,7 @@ public class Lua52Natives implements LuaNatives {
      */
     public native long luaL_newstate(int lid); /*
         lua_State* L = luaL_newstate();
+        if (L == NULL) { return 0; }
         luaJavaSetup(L, env, lid);
         return (jlong) L;
     */
@@ -3922,7 +3925,7 @@ public class Lua52Natives implements LuaNatives {
         lua_State * L = (lua_State *) ptr;
 
         const char * returnValueReceiver = (const char *) luaL_tolstring((lua_State *) L, (int) idx, (size_t *) len);
-        return env->NewStringUTF(returnValueReceiver);
+        return luaJ_newstring(env, returnValueReceiver);
     */
 
 
@@ -3981,7 +3984,7 @@ public class Lua52Natives implements LuaNatives {
         lua_State * L = (lua_State *) ptr;
 
         const char * returnValueReceiver = (const char *) luaL_typename((lua_State *) L, (int) index);
-        return env->NewStringUTF(returnValueReceiver);
+        return luaJ_newstring(env, returnValueReceiver);
     */
 
 

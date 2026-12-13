@@ -67,6 +67,7 @@ int luaJ_dobuffer(lua_State * L, unsigned char * buffer, int start, int size, co
 jobject luaJ_dumptobuffer(lua_State * L);
 jobject luaJ_tobuffer(lua_State * L, int i);
 jobject luaJ_todirectbuffer(lua_State * L, int i);
+jstring luaJ_newstring(JNIEnv * env, const char * str);
 
 struct JavaUdata {
   const void * tag;
