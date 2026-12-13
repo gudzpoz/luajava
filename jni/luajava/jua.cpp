@@ -75,20 +75,13 @@ int fatalError(lua_State * L) {
  * Exceptions on the Java side is not cleared (NoClassDefFoundError, for example).
  */
 jclass bindJavaClass(JNIEnv * env, const char * name) {
-  jclass tempClass;
-  tempClass = env->FindClass(name);
+  jclass tempClass = env->FindClass(name);
   if (tempClass == NULL) {
     return NULL;
-  } else {
-    jclass classRef = (jclass) env->NewGlobalRef(tempClass);
-    // https://stackoverflow.com/q/33481144/17780636
-    // env->DeleteLocalRef(tempClass);
-    if (classRef == NULL) {
-      return NULL;
-    } else {
-      return classRef;
-    }
   }
+  jclass classRef = (jclass) env->NewGlobalRef(tempClass);
+  env->DeleteLocalRef(tempClass);
+  return classRef;
 }
 
 /**
