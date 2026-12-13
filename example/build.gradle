@@ -68,8 +68,6 @@ jmh {
 test {
     useJUnitPlatform()
 
-    jvmArgs ["--illegal-access=debug"]
-
     jacoco {
         destinationFile = project(':').layout.buildDirectory.file('jacoco/test.exec').get().asFile
     }

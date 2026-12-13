@@ -1,4 +1,4 @@
-#!/bin/python
+#!/usr/bin/env python3
 
 # python scripts/update-snippets.py \
 #   docs/ \
@@ -72,6 +72,6 @@ for java_file in java_files:
 lua_tester = Path(sys.argv[2])
 tester_lines = set(l.strip() for l in lua_tester.read_text(encoding='utf-8').splitlines())
 for lua_file in sorted(lua_files):
-    if 'example/suite' in str(lua_file):
+    if 'example/suite' in lua_file.as_posix():
         continue
     assert f'"{lua_file.stem}",' in tester_lines, lua_file

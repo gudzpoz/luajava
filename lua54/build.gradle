@@ -74,7 +74,7 @@ jnigen {
         cppFlags += androidFlags
         androidApplicationMk = [
                 'APP_PLATFORM := android-21',
-                "APP_CFLAG :=$androidFlags",
+                "APP_CFLAGS := ${androidFlags.join(' ')}",
         ]
     }
 
@@ -87,16 +87,14 @@ jnigen {
 }
 
 artifacts {
-    artifacts {
-        [
-                tasks.jnigenPackageAllAndroid,
-                tasks.jnigenPackageAllIOS,
-                tasks.jnigenPackageAllDesktop,
-        ].forEach { packageTask ->
-            packageTask.outputs.files.forEach { file ->
-                archives(file) {
-                    builtBy(packageTask)
-                }
+    [
+            tasks.jnigenPackageAllAndroid,
+            tasks.jnigenPackageAllIOS,
+            tasks.jnigenPackageAllDesktop,
+    ].forEach { packageTask ->
+        packageTask.outputs.files.forEach { file ->
+            archives(file) {
+                builtBy(packageTask)
             }
         }
     }

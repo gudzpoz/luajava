@@ -1,4 +1,4 @@
-#!/bin/python
+#!/usr/bin/env python3
 
 # for i in {1..5}; do python scripts/jnigen-gradle.py lua5${i} > lua5${i}/build.gradle; done
 # Don't forget to update luajit/build.gradle !
@@ -99,7 +99,7 @@ jnigen {{
         cppFlags += androidFlags
         androidApplicationMk = [
                 'APP_PLATFORM := android-21',
-                "APP_CFLAG :=$androidFlags",
+                "APP_CFLAGS := ${{androidFlags.join(' ')}}",
         ]
     }}
 
@@ -112,16 +112,14 @@ jnigen {{
 }}
 
 artifacts {{
-    artifacts {{
-        [
-                tasks.jnigenPackageAllAndroid,
-                tasks.jnigenPackageAllIOS,
-                tasks.jnigenPackageAllDesktop,
-        ].forEach {{ packageTask ->
-            packageTask.outputs.files.forEach {{ file ->
-                archives(file) {{
-                    builtBy(packageTask)
-                }}
+    [
+            tasks.jnigenPackageAllAndroid,
+            tasks.jnigenPackageAllIOS,
+            tasks.jnigenPackageAllDesktop,
+    ].forEach {{ packageTask ->
+        packageTask.outputs.files.forEach {{ file ->
+            archives(file) {{
+                builtBy(packageTask)
             }}
         }}
     }}

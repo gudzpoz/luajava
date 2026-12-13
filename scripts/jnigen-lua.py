@@ -965,7 +965,7 @@ else:
     name, output = getWhole(sys.argv[1], sys.argv[2])
     directory = os.path.join(sys.argv[3], *(sys.argv[2].split('.')))
     out = os.path.join(directory, name + '.java')
-    if input(f'Writing to {out}, continue? (yes/no) ') != None:
+    if input(f'Writing to {out}, continue? (yes/no) ').strip().lower() in ('y', 'yes'):
         os.makedirs(directory, exist_ok=True)
         f = open(out, 'w')
         f.write(output)

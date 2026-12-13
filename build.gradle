@@ -68,6 +68,7 @@ tasks.register('allJavadoc', Javadoc) {
             'luajit',
             'luaj',
             'luajava',
+            'jsr223',
     ]
     source subprojects
             .findAll { projects.contains(it.name) }
@@ -85,13 +86,7 @@ tasks.register('allJavadoc', Javadoc) {
         header = "$project.name"
         encoding = 'UTF-8'
         memberLevel = JavadocMemberLevel.PROTECTED
-        linksOffline(
-                "https://docs.oracle.com/javase/8/docs/api/",
-                "https://docs.oracle.com/en/java/javase/25/docs/api/",
-        )
-        linksOffline(
-                "https://javadoc.io/doc/com.badlogicgames.jnigen/jnigen-loader/3.1.1/",
-                "https://javadoc.io/doc/com.badlogicgames.jnigen/jnigen-loader/3.1.1/",
-        )
+        links("https://docs.oracle.com/en/java/javase/25/docs/api/")
+        links("https://javadoc.io/doc/com.badlogicgames.jnigen/jnigen-loader/3.1.1/")
     }
 }

@@ -3,9 +3,7 @@ subprojects {
         apply plugin: 'jacoco'
 
         jacocoTestReport {
-            dependsOn layout.buildDirectory.files('jacoco/*.exec')
-
-            executionData.setFrom(project(':').layout.buildDirectory.files('jacoco/*.exec'))
+            executionData.setFrom(fileTree(dir: project(':').layout.buildDirectory.dir('jacoco'), include: '*.exec'))
 
             reports {
                 xml.required = true
