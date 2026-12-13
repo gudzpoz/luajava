@@ -46,7 +46,7 @@ inline int jIndex(lua_State * L, const char * reg, jmethodID methodID, lua_CFunc
   jstring str = env->NewStringUTF(name);
   jint retVal = env->CallStaticIntMethod(juaapi_class, methodID, (jint) stateIndex, *data, str);
   env->DeleteLocalRef(str);
-  if (retVal == -1) {
+  if (retVal == -1 || env->ExceptionCheck()) {
     return checkOrError(env, L, -1);
   }
   if ((retVal & 0x1) != 0 && ret) {
@@ -121,6 +121,7 @@ int jarrayLength(lua_State * L) {
   jobject * data = luaJ_checkudata(L, 1, JAVA_ARRAY_META_REGISTRY);
   JNIEnv * env = getJNIEnv(L);
   int len = (int) env->CallStaticIntMethod(juaapi_class, juaapi_arraylen, *data);
+  checkOrError(env, L, len);
   lua_pushinteger(L, len);
   return 1;
 }
