@@ -38,6 +38,9 @@ public abstract class AbstractRefLuaValue extends AbstractLuaValue<Lua> implemen
 
     @Override
     public void push(Lua L) throws LuaException {
+        if (this.L.getMainState().isClosed()) {
+            throw new IllegalStateException("Lua state is closed");
+        }
         if (L.getMainState() != this.L.getMainState()) {
             throw new LuaException(
                     LuaException.LuaError.MEMORY,
@@ -62,16 +65,20 @@ public abstract class AbstractRefLuaValue extends AbstractLuaValue<Lua> implemen
 
     public LuaValue[] call(Object... parameters) {
         int top = L.getTop();
-        push(L);
-        for (Object o : parameters) {
-            L.push(o, Lua.Conversion.SEMI);
+        try {
+            push(L);
+            for (Object o : parameters) {
+                L.push(o, Lua.Conversion.SEMI);
+            }
+            L.pCall(parameters.length, Consts.LUA_MULTRET);
+            int returnCount = L.getTop() - top;
+            LuaValue[] values = new LuaValue[returnCount];
+            for (int i = 0; i < returnCount; i++) {
+                values[returnCount - i - 1] = L.get();
+            }
+            return values;
+        } finally {
+            L.setTop(top);
         }
-        L.pCall(parameters.length, Consts.LUA_MULTRET);
-        int returnCount = L.getTop() - top;
-        LuaValue[] values = new LuaValue[returnCount];
-        for (int i = 0; i < returnCount; i++) {
-            values[returnCount - i - 1] = L.get();
-        }
-        return values;
     }
 }

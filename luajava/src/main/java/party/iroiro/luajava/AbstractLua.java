@@ -238,13 +238,14 @@ public abstract class AbstractLua implements Lua {
     @Override
     public void push(ByteBuffer buffer) {
         checkStack(1);
-        if (!buffer.isDirect()) {
-            ByteBuffer directBuffer = ByteBuffer.allocateDirect(buffer.remaining());
-            directBuffer.put(buffer);
+        ByteBuffer dup = buffer.duplicate();
+        if (!dup.isDirect()) {
+            ByteBuffer directBuffer = ByteBuffer.allocateDirect(dup.remaining());
+            directBuffer.put(dup);
             directBuffer.flip();
-            buffer = directBuffer;
+            dup = directBuffer;
         }
-        C.luaJ_pushlstring(L, buffer, buffer.position(), buffer.remaining());
+        C.luaJ_pushlstring(L, dup, dup.position(), dup.remaining());
     }
 
     @Override
@@ -1028,7 +1029,8 @@ public abstract class AbstractLua implements Lua {
      *
      * @return true if the state is closed, false otherwise
      */
-    protected boolean isClosed() {
+    @Override
+    public boolean isClosed() {
         return id == -1;
     }
 
@@ -1043,6 +1045,9 @@ public abstract class AbstractLua implements Lua {
                 synchronized (subThreads) {
                     for (Lua lua : subThreads) {
                         instances.remove(lua.getId());
+                        if (lua instanceof AbstractLua) {
+                            ((AbstractLua) lua).id = -1;
+                        }
                     }
                     subThreads.clear();
                     instances.remove(id);
@@ -1055,6 +1060,7 @@ public abstract class AbstractLua implements Lua {
                     if (!mainThread.isClosed() && mainThread.subThreads.remove(this)) {
                         C.luaJ_removestateindex(L);
                         instances.remove(id);
+                        id = -1;
                     }
                 }
             }
@@ -1153,8 +1159,8 @@ public abstract class AbstractLua implements Lua {
             if (req.type() != LuaType.FUNCTION) {
                 openLibrary("package");
                 req = get("require");
-                requireFunction = req;
             }
+            requireFunction = req;
         }
         LuaValue[] results = req.call(module);
         return results[0];
@@ -1164,8 +1170,9 @@ public abstract class AbstractLua implements Lua {
     public LuaValue get() {
         LuaType type = type(-1);
         switch (Objects.requireNonNull(type)) {
-            case NIL:
             case NONE:
+                return fromNull();
+            case NIL:
                 pop(1);
                 return fromNull();
             case BOOLEAN:
@@ -1281,7 +1288,11 @@ public abstract class AbstractLua implements Lua {
             LuaValue[] results = function.call(L, args);
             if (results != null) {
                 for (LuaValue result : results) {
-                    L.push(result);
+                    if (result == null) {
+                        L.pushNil();
+                    } else {
+                        L.push(result);
+                    }
                 }
             }
             return results == null ? 0 : results.length;

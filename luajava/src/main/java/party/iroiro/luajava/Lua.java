@@ -1276,6 +1276,13 @@ public interface Lua extends AutoCloseable, LuaThread {
     void close();
 
     /**
+     * Checks whether this Lua state has been closed.
+     *
+     * @return {@code true} if closed
+     */
+    boolean isClosed();
+
+    /**
      * Pops the value on top of the stack and return a LuaValue referring to it
      *
      * @return a reference to the value
