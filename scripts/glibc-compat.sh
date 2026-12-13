@@ -1,4 +1,5 @@
-#!/bin/bash
+#!/usr/bin/env bash
+set -euo pipefail
 
 # (Somehow) automates finding the versions of symbols
 PLATFORMS=(
