@@ -3,13 +3,18 @@
 
 #include "jua.h"
 
+#include <stdint.h>
+
 inline jlong gatherParamInfo(lua_State * L, int params) {
-  int limit = params <= 7 ? -params : -7;
-  jlong info = ~0xFF;
-  for (int i = -1; i >= limit; i--) {
-    info = (info | (lua_type(L, i) & 0xFF)) << 8;
+  if (params < 0 || params > 255) {
+    luaL_error(L, "too many arguments (%d, max 255)", params);
   }
-  return info | params;
+  int limit = params <= 7 ? -params : -7;
+  uint64_t info = ~(uint64_t) 0xFF;
+  for (int i = -1; i >= limit; i--) {
+    info = (info | (uint64_t) (lua_type(L, i) & 0xFF)) << 8;
+  }
+  return (jlong) (info | (uint64_t) (params & 0xFF));
 }
 
 inline int jInvokeObject(lua_State * L, jmethodID methodID,
@@ -18,7 +23,7 @@ inline int jInvokeObject(lua_State * L, jmethodID methodID,
   int stateIndex = getStateIndex(L);
   luaL_checkstack(L, 1, "No more stack space available");
   jint ret;
-  jlong paramInfo = gatherParamInfo(L, params & 0xFF);
+  jlong paramInfo = gatherParamInfo(L, params);
   if (name == NULL) {
     ret = env->CallStaticIntMethod(juaapi_class, methodID,
                                    (jint) stateIndex, data, NULL, paramInfo);
@@ -81,7 +86,7 @@ int jclassCall(lua_State * L) {
   JNIEnv * env = getJNIEnv(L);
   int stateIndex = getStateIndex(L);
   return checkOrError(env, L, env->CallStaticIntMethod(juaapi_class, juaapi_classnew,
-    (jint) stateIndex, *data, gatherParamInfo(L, (lua_gettop(L) - 1) & 0xFF)));
+    (jint) stateIndex, *data, gatherParamInfo(L, lua_gettop(L) - 1)));
 }
 
 int jclassNewIndex(lua_State * L) {
@@ -128,7 +133,7 @@ int jarrayLength(lua_State * L) {
 
 inline int jarrayJIndex(lua_State * L, jmethodID func, bool ret) {
   jobject * data = luaJ_checkudata(L, 1, JAVA_ARRAY_META_REGISTRY);
-  int i = (int) luaL_checknumber(L, 2);
+  int i = (int) luaL_checkinteger(L, 2);
   luaL_checkstack(L, 1, "No more stack space available");
   JNIEnv * env = getJNIEnv(L);
   int stateIndex = getStateIndex(L);

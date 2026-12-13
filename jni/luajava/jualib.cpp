@@ -102,8 +102,10 @@ static int javaArray(lua_State * L) {
     int stateIndex = getStateIndex(L);
     int top = lua_gettop(L);
     if (top == 2) {
+      lua_Integer size = luaL_checkinteger(L, 2);
+      luaL_argcheck(L, size >= 0, 2, "array size must be non-negative");
       return checkOrError(env, L, env->CallStaticIntMethod(juaapi_class, juaapi_arraynew,
-        (jint) stateIndex, u->ref, (jint) lua_tointeger(L, 2)));
+        (jint) stateIndex, u->ref, (jint) size));
     }
     if (top > 2) {
       return checkOrError(env, L, env->CallStaticIntMethod(juaapi_class, juaapi_arraynew,
