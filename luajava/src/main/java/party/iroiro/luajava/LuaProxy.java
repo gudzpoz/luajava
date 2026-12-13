@@ -72,37 +72,33 @@ public final class LuaProxy implements InvocationHandler, LuaReferable {
         }
 
         int top = L.getTop();
-        L.refGet(ref);
-        L.getField(-1, method.getName());
-        if (L.isNil(-1)) {
-            L.setTop(top);
-            return callDefaultMethod(object, method, objects);
-        }
-        L.pushJavaObject(object);
-
-        int nResults = method.getReturnType() == Void.TYPE ? 0 : 1;
-
-        if (objects == null) {
-            L.pCall(1, nResults);
-        } else {
-            for (Object o : objects) {
-                L.push(o, degree);
-            }
-            L.pCall(objects.length + 1, nResults);
-        }
-
         try {
-            if (method.getReturnType() == Void.TYPE) {
+            L.refGet(ref);
+            L.getField(-1, method.getName());
+            if (L.isNil(-1)) {
                 L.setTop(top);
+                return callDefaultMethod(object, method, objects);
+            }
+            L.pushJavaObject(object);
+
+            int nResults = method.getReturnType() == Void.TYPE ? 0 : 1;
+
+            if (objects == null) {
+                L.pCall(1, nResults);
+            } else {
+                for (Object o : objects) {
+                    L.push(o, degree);
+                }
+                L.pCall(objects.length + 1, nResults);
+            }
+
+            if (method.getReturnType() == Void.TYPE) {
                 return null;
             } else {
-                Object o = JuaAPI.convertFromLua(L, method.getReturnType(), -1);
-                L.setTop(top);
-                return o;
+                return JuaAPI.convertFromLua(L, method.getReturnType(), -1);
             }
-        } catch (IllegalArgumentException e) {
+        } finally {
             L.setTop(top);
-            throw e;
         }
     }
 
