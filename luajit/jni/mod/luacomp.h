@@ -14,8 +14,9 @@ static inline void luaJ_openlib_call(lua_State * L, const char * libName, lua_CF
     lua_call(L, 1, 0);
 }
 
-luaL_Reg allAvailableLibs[] = {
+static const luaL_Reg allAvailableLibs[] = {
     { "",        luaopen_base },
+    { "_G",      luaopen_base },
     { "package", luaopen_package },
     { "string",  luaopen_string },
     { "table",   luaopen_table },
@@ -23,6 +24,9 @@ luaL_Reg allAvailableLibs[] = {
     { "io",      luaopen_io },
     { "os",      luaopen_os },
     { "debug",   luaopen_debug },
+    { "bit",     luaopen_bit },
+    { "jit",     luaopen_jit },
+    { "ffi",     luaopen_ffi },
     { NULL,      NULL },
 };
 
