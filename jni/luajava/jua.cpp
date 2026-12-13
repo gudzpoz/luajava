@@ -4,6 +4,9 @@
 #include "jua.h"
 #include "juaapi.h"
 
+#include <limits.h>
+#include <stdint.h>
+#include <stdio.h>
 #include <stdlib.h>
 
 #include "mobile-nosys.h"
@@ -25,9 +28,6 @@ const char JAVA_ARRAY_META_REGISTRY[] =  "__jarray__";
 const char JAVA_PACKAGE_META_REGISTRY[] =  "__jpackage__";
 
 // Bindings
-// java.lang.Class, Class::forName
-jclass    java_lang_class_class   = NULL;
-jmethodID java_lang_class_forname = NULL;
 // party.iroiro.jua.JuaAPI
 jclass    juaapi_class          = NULL;
 jmethodID juaapi_classnew       = NULL;
@@ -55,8 +55,10 @@ jmethodID juaapi_loadlib        = NULL;
 jmethodID juaapi_allocatedirect = NULL;
 // java.lang.Throwable
 jclass java_lang_throwable_class = NULL;
-jmethodID throwable_getmessage   = NULL;
 jmethodID throwable_tostring     = NULL;
+
+static JavaVM * javaVm = NULL;
+static jint jniEnvVersion;
 
 int updateJNIEnv(JNIEnv * env);
 
@@ -64,8 +66,19 @@ int updateJNIEnv(JNIEnv * env);
  * The new panic function that panics the JVM
  */
 int fatalError(lua_State * L) {
-  JNIEnv * env = getJNIEnv(L);
-  env->FatalError(lua_tostring(L, -1));
+  const char * msg = lua_tostring(L, -1);
+  if (msg == NULL) {
+    msg = "(non-string panic)";
+  }
+  if (javaVm != NULL) {
+    JNIEnv * env = NULL;
+    if (javaVm->GetEnv((void **) &env, jniEnvVersion) == JNI_OK && env != NULL) {
+      env->FatalError(msg);
+      return 0;
+    }
+  }
+  fprintf(stderr, "Lua panic: %s\n", msg);
+  abort();
   return 0;
 }
 
@@ -123,17 +136,20 @@ int initBindings(JNIEnv * env) {
     return -1;
   }
 
-  java_lang_class_class = bindJavaClass(env, "java/lang/Class");
-  java_lang_class_forname = bindJavaStaticMethod(env, java_lang_class_class,
-          "forName", "(Ljava/lang/String;)Ljava/lang/Class;");
-
   java_lang_throwable_class = bindJavaClass(env, "java/lang/Throwable");
-  throwable_getmessage = bindJavaMethod(env, java_lang_throwable_class,
-          "getMessage", "()Ljava/lang/String;");
+  if (java_lang_throwable_class == NULL) {
+    return -1;
+  }
   throwable_tostring = bindJavaMethod(env, java_lang_throwable_class,
           "toString", "()Ljava/lang/String;");
+  if (throwable_tostring == NULL) {
+    return -1;
+  }
 
   juaapi_class = bindJavaClass(env, "party/iroiro/luajava/JuaAPI");
+  if (juaapi_class == NULL) {
+    return -1;
+  }
   juaapi_classnew = bindJavaStaticMethod(env, juaapi_class,
           "classNew", "(ILjava/lang/Object;J)I");
   juaapi_classindex = bindJavaStaticMethod(env, juaapi_class,
@@ -180,13 +196,7 @@ int initBindings(JNIEnv * env) {
           "loadLib", "(ILjava/lang/String;Ljava/lang/String;)I");
   juaapi_allocatedirect = bindJavaStaticMethod(env, juaapi_class,
           "allocateDirect", "(I)Ljava/nio/ByteBuffer;");
-  if (java_lang_class_class == NULL
-      || java_lang_class_forname == NULL
-      || java_lang_throwable_class == NULL
-      || throwable_getmessage == NULL
-      || throwable_tostring == NULL
-      || juaapi_class == NULL
-      || juaapi_classnew == NULL
+  if (juaapi_classnew == NULL
       || juaapi_classindex == NULL
       || juaapi_classinvoke == NULL
       || juaapi_classsiginvoke == NULL
@@ -204,6 +214,7 @@ int initBindings(JNIEnv * env) {
       || juaapi_luaify == NULL
       || juaapi_import == NULL
       || juaapi_proxy == NULL
+      || juaapi_unwrap == NULL
       || juaapi_load == NULL
       || juaapi_loadmodule == NULL
       || juaapi_loadlib == NULL
@@ -312,13 +323,12 @@ void initMetaRegistry(lua_State * L) {
      */
     lua_pushcfunction(L, &jclassNewIndex);
     lua_setfield(L, -2, LUA_METAFIELD_NEWINDEX);
-    lua_pushcfunction(L, &jclassNewIndex);
-    lua_setfield(L, -2, LUA_METAFIELD_NEWINDEX);
   }
   lua_pop(L, 1);
 }
 
 int getMainThreadId(lua_State * L) {
+  luaL_checkstack(L, 1, "No more stack space available");
   lua_pushstring(L, JAVA_STATE_INDEX);
   lua_rawget(L, LUA_REGISTRYINDEX);
   int i = lua_tointeger(L, -1);
@@ -369,9 +379,6 @@ int getStateIndex(lua_State * L) {
   }
   return (int) stateIndex;
 }
-
-static JavaVM * javaVm = NULL;
-static jint jniEnvVersion;
 
 int updateJNIEnv(JNIEnv * env) {
   if (env->GetJavaVM(&javaVm) == 0) {
