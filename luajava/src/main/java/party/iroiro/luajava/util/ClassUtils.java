@@ -83,7 +83,8 @@ public abstract class ClassUtils {
      */
     private static final Map<String, Class<?>> commonClassCache = new HashMap<>(64);
 
-    private static final LRUCache.Cache<String, Class<?>> queryClassCache = new LRUCache.Cache<>(256);
+    private static final Map<ClassLoader, LRUCache.Cache<String, Class<?>>> queryClassCache =
+            Collections.synchronizedMap(new WeakHashMap<ClassLoader, LRUCache.Cache<String, Class<?>>>());
 
     static {
         primitiveWrapperTypeMap.put(Boolean.class, boolean.class);
@@ -218,12 +219,25 @@ public abstract class ClassUtils {
         if (clazz != null) {
             return clazz;
         }
-        clazz = queryClassCache.get(name);
-        if (clazz != null) {
-            return clazz;
+        ClassLoader clToUse = classLoader != null ? classLoader : getDefaultClassLoader();
+        LRUCache.Cache<String, Class<?>> clCache = null;
+        if (clToUse != null) {
+            synchronized (queryClassCache) {
+                clCache = queryClassCache.get(clToUse);
+                if (clCache == null) {
+                    clCache = new LRUCache.Cache<>(256);
+                    queryClassCache.put(clToUse, clCache);
+                }
+            }
+            clazz = clCache.get(name);
+            if (clazz != null) {
+                return clazz;
+            }
         }
-        clazz = forNameSlow(name, classLoader);
-        queryClassCache.put(name, clazz);
+        clazz = forNameSlow(name, clToUse);
+        if (clCache != null) {
+            clCache.put(name, clazz);
+        }
         return clazz;
     }
 
@@ -328,12 +342,24 @@ public abstract class ClassUtils {
         }
     }
 
-    private final static Set<String> OBJECT_METHODS;
+    private static boolean isObjectMethod(Method m) {
+        String name = m.getName();
+        Class<?>[] params = m.getParameterTypes();
+        if ("toString".equals(name) || "hashCode".equals(name)) {
+            return params.length == 0;
+        }
+        if ("equals".equals(name)) {
+            return params.length == 1 && params[0] == Object.class;
+        }
+        return false;
+    }
 
-    static {
-        Set<String> methods = new HashSet<>();
-        Collections.addAll(methods, "equals", "hashCode", "toString");
-        OBJECT_METHODS = Collections.unmodifiableSet(methods);
+    private static String methodKey(Method m) {
+        StringBuilder sb = new StringBuilder(m.getName()).append('(');
+        for (Class<?> p : m.getParameterTypes()) {
+            sb.append(p.getName()).append(',');
+        }
+        return sb.append(')').toString();
     }
 
     /**
@@ -345,16 +371,23 @@ public abstract class ClassUtils {
     public static @Nullable String getLuaFunctionalDescriptor(Class<?>... classes) {
         if (allInterfaces(classes)) {
             Queue<Class<?>> searchQueue = new ArrayDeque<>(1);
+            Set<Class<?>> visited = new HashSet<>();
+            Set<String> defaultMethods = new HashSet<>();
             String name = null;
             Collections.addAll(searchQueue, classes);
             while (!searchQueue.isEmpty()) {
                 Class<?> aClass = searchQueue.poll();
+                if (!visited.add(aClass)) {
+                    continue;
+                }
                 for (Method m : aClass.getDeclaredMethods()) {
-                    if (Modifier.isAbstract(m.getModifiers())) {
-                        String mName = m.getName();
-                        if (OBJECT_METHODS.contains(mName)) {
+                    if (isDefault(m)) {
+                        defaultMethods.add(methodKey(m));
+                    } else if (Modifier.isAbstract(m.getModifiers())) {
+                        if (isObjectMethod(m) || defaultMethods.contains(methodKey(m))) {
                             continue;
                         }
+                        String mName = m.getName();
                         if (name == null) {
                             name = mName;
                         } else if (!name.equals(mName)) {
