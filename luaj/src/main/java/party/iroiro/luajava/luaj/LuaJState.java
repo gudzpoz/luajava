@@ -155,12 +155,20 @@ public class LuaJState {
         }
     }
 
-    public void pushFrame() {
-        luaStacks.add(new ArrayList<>());
+    public int pushFrame() {
+        int depth = luaStacks.size();
+        luaStacks.add(new ArrayList<LuaValue>());
+        return depth;
     }
 
     public void popFrame() {
         luaStacks.remove(luaStacks.size() - 1);
+    }
+
+    public void restoreFrame(int depth) {
+        while (luaStacks.size() > depth) {
+            luaStacks.remove(luaStacks.size() - 1);
+        }
     }
 
     public Throwable getError() {
