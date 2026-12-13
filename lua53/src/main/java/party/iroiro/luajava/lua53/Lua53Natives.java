@@ -2910,8 +2910,10 @@ public class Lua53Natives implements LuaNatives {
      */
     public native long lua_tointegerx(long ptr, int index, long isnum); /*
         lua_State * L = (lua_State *) ptr;
+        int isnumDummy = 0;
+        int * isnumPtr = isnum == 0 ? &isnumDummy : (int *) isnum;
 
-        jlong returnValueReceiver = (jlong) lua_tointegerx((lua_State *) L, (int) index, (int *) isnum);
+        jlong returnValueReceiver = (jlong) lua_tointegerx((lua_State *) L, (int) index, isnumPtr);
         return returnValueReceiver;
     */
 
@@ -2975,8 +2977,10 @@ public class Lua53Natives implements LuaNatives {
      */
     public native double lua_tonumberx(long ptr, int index, long isnum); /*
         lua_State * L = (lua_State *) ptr;
+        int isnumDummy = 0;
+        int * isnumPtr = isnum == 0 ? &isnumDummy : (int *) isnum;
 
-        jdouble returnValueReceiver = (jdouble) lua_tonumberx((lua_State *) L, (int) index, (int *) isnum);
+        jdouble returnValueReceiver = (jdouble) lua_tonumberx((lua_State *) L, (int) index, isnumPtr);
         return returnValueReceiver;
     */
 

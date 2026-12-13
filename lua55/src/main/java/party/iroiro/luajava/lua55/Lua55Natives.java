@@ -1534,8 +1534,14 @@ public class Lua55Natives implements LuaNatives {
      * This function creates and pushes on the stack a new full userdata,
      * with <code>nuvalue</code> associated Lua values, called <code>user values</code>,
      * plus an associated block of raw memory with <code>size</code> bytes.
-     * (The user values can be set and read with the functions
-     * <a href="https://www.lua.org/manual/5.5/manual.html#lua_setiuservalue"><code>lua_setiuservalue</code></a> and <a href="https://www.lua.org/manual/5.5/manual.html#lua_getiuservalue"><code>lua_getiuservalue</code></a>.)
+     * </p>
+     *
+     * <p>
+     * The user values can be set and read with the functions
+     * <a href="https://www.lua.org/manual/5.5/manual.html#lua_setiuservalue"><code>lua_setiuservalue</code></a> and <a href="https://www.lua.org/manual/5.5/manual.html#lua_getiuservalue"><code>lua_getiuservalue</code></a>.
+     * The block of memory is suitably aligned for any ISO&#160;C object.
+     * (See macro <code>LUAI_MAXALIGN</code> in file <code>luaconf.h</code> for other
+     * alignment requirements.)
      * </p>
      *
      * <p>
@@ -1607,8 +1613,10 @@ public class Lua55Natives implements LuaNatives {
      * <p>
      * This function may raise an error if the given key
      * is neither <b>nil</b> nor present in the table.
-     * See function <a href="https://www.lua.org/manual/5.5/manual.html#pdf-next"><code>next</code></a> for the caveats of modifying
-     * the table during its traversal.
+     * </p>
+     *
+     * <p>
+     * See function <a href="https://www.lua.org/manual/5.5/manual.html#pdf-next"><code>next</code></a> for more details about the traversal.
      * </p>
      *
      * @param ptr the <code>lua_State*</code> pointer
@@ -2415,7 +2423,7 @@ public class Lua55Natives implements LuaNatives {
      * To start a coroutine,
      * you push the main function plus any arguments
      * onto the empty stack of the thread.
-     * then you call <a href="https://www.lua.org/manual/5.5/manual.html#lua_resume"><code>lua_resume</code></a>,
+     * Then you call <a href="https://www.lua.org/manual/5.5/manual.html#lua_resume"><code>lua_resume</code></a>,
      * with <code>nargs</code> being the number of arguments.
      * The function returns when the coroutine suspends,
      * finishes its execution, or raises an unprotected error.
@@ -2456,8 +2464,10 @@ public class Lua55Natives implements LuaNatives {
      */
     public native int lua_resume(long ptr, long from, int nargs, long nresults); /*
         lua_State * L = (lua_State *) ptr;
+        int nresultsDummy = 0;
+        int * nresultsPtr = nresults == 0 ? &nresultsDummy : (int *) nresults;
 
-        jint returnValueReceiver = (jint) lua_resume((lua_State *) L, (lua_State *) from, (int) nargs, (int *) nresults);
+        jint returnValueReceiver = (jint) lua_resume((lua_State *) L, (lua_State *) from, (int) nargs, nresultsPtr);
         return returnValueReceiver;
     */
 
@@ -2800,7 +2810,7 @@ public class Lua55Natives implements LuaNatives {
      * Wrapper of <a href="https://www.lua.org/manual/5.5/manual.html#lua_stringtonumber"><code>lua_stringtonumber</code></a>
      *
      * <pre><code>
-     * [-0, +1, –]
+     * [-0, +(0|1), –]
      * </code></pre>
      *
      * <pre><code>
@@ -2985,8 +2995,10 @@ public class Lua55Natives implements LuaNatives {
      */
     public native long lua_tointegerx(long ptr, int index, long isnum); /*
         lua_State * L = (lua_State *) ptr;
+        int isnumDummy = 0;
+        int * isnumPtr = isnum == 0 ? &isnumDummy : (int *) isnum;
 
-        jlong returnValueReceiver = (jlong) lua_tointegerx((lua_State *) L, (int) index, (int *) isnum);
+        jlong returnValueReceiver = (jlong) lua_tointegerx((lua_State *) L, (int) index, isnumPtr);
         return returnValueReceiver;
     */
 
@@ -3050,8 +3062,10 @@ public class Lua55Natives implements LuaNatives {
      */
     public native double lua_tonumberx(long ptr, int index, long isnum); /*
         lua_State * L = (lua_State *) ptr;
+        int isnumDummy = 0;
+        int * isnumPtr = isnum == 0 ? &isnumDummy : (int *) isnum;
 
-        jdouble returnValueReceiver = (jdouble) lua_tonumberx((lua_State *) L, (int) index, (int *) isnum);
+        jdouble returnValueReceiver = (jdouble) lua_tonumberx((lua_State *) L, (int) index, isnumPtr);
         return returnValueReceiver;
     */
 
@@ -3983,6 +3997,16 @@ public class Lua55Natives implements LuaNatives {
      * In both cases,
      * the function pushes onto the stack the final value associated
      * with <code>tname</code> in the registry.
+     * </p>
+     *
+     * <p>
+     * Usage note: Beware the use of the return value of this function to
+     * conditionally initializes the new metatable
+     * (e.g., by adding metamethods to it).
+     * If the initialization raises an error,
+     * the metatable will not be properly initialized,
+     * but a subsequent execution of that code will detect that the
+     * metatable already exists and then skip the initialization.
      * </p>
      *
      * @param ptr the <code>lua_State*</code> pointer
