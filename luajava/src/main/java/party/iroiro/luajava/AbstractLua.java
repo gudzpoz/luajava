@@ -258,39 +258,96 @@ public abstract class AbstractLua implements Lua {
 
     @Override
     public void push(Map<?, ?> map) {
-        checkStack(3);
-        C.lua_createtable(L, 0, map.size());
-        for (Map.Entry<?, ?> entry : map.entrySet()) {
-            push(entry.getKey(), Conversion.FULL);
-            push(entry.getValue(), Conversion.FULL);
-            C.lua_rawset(L, -3);
-        }
+        pushMap(map, new IdentityHashMap<Object, Integer>());
     }
 
     @Override
     public void push(Collection<?> collection) {
-        checkStack(2);
-        C.lua_createtable(L, collection.size(), 0);
-        int i = 1;
-        for (Object o : collection) {
-            push(o, Conversion.FULL);
-            C.lua_rawseti(L, -2, i);
-            i++;
-        }
+        pushCollection(collection, new IdentityHashMap<Object, Integer>());
     }
 
     @Override
     public void pushArray(Object array) throws IllegalArgumentException {
-        checkStack(2);
-        if (array.getClass().isArray()) {
-            int len = Array.getLength(array);
-            C.lua_createtable(L, len, 0);
-            for (int i = 0; i != len; ++i) {
-                push(Array.get(array, i), Conversion.FULL);
-                C.lua_rawseti(L, -2, i + 1);
-            }
-        } else {
+        if (!array.getClass().isArray()) {
             throw new IllegalArgumentException("Not an array");
+        }
+        pushArray(array, new IdentityHashMap<Object, Integer>());
+    }
+
+    private void pushFull(@Nullable Object object, IdentityHashMap<Object, Integer> visited) {
+        if (object == null) {
+            pushNil();
+            return;
+        }
+        Integer existing = visited.get(object);
+        if (existing != null) {
+            pushValue(existing);
+            return;
+        }
+        if (object instanceof Map) {
+            pushMap((Map<?, ?>) object, visited);
+        } else if (object instanceof Collection) {
+            pushCollection((Collection<?>) object, visited);
+        } else if (object.getClass().isArray()) {
+            pushArray(object, visited);
+        } else {
+            push(object, Conversion.FULL);
+        }
+    }
+
+    private void pushMap(Map<?, ?> map, IdentityHashMap<Object, Integer> visited) {
+        checkStack(3);
+        C.lua_createtable(L, 0, map.size());
+        int tableIndex = getTop();
+        visited.put(map, tableIndex);
+        try {
+            for (Map.Entry<?, ?> entry : map.entrySet()) {
+                Object key = entry.getKey();
+                if (key == null) {
+                    continue;
+                }
+                pushFull(key, visited);
+                pushFull(entry.getValue(), visited);
+                C.lua_rawset(L, tableIndex);
+            }
+        } catch (Throwable e) {
+            setTop(tableIndex - 1);
+            throw e;
+        }
+    }
+
+    private void pushCollection(Collection<?> collection, IdentityHashMap<Object, Integer> visited) {
+        checkStack(2);
+        C.lua_createtable(L, collection.size(), 0);
+        int tableIndex = getTop();
+        visited.put(collection, tableIndex);
+        try {
+            int i = 1;
+            for (Object o : collection) {
+                pushFull(o, visited);
+                C.lua_rawseti(L, tableIndex, i);
+                i++;
+            }
+        } catch (Throwable e) {
+            setTop(tableIndex - 1);
+            throw e;
+        }
+    }
+
+    private void pushArray(Object array, IdentityHashMap<Object, Integer> visited) {
+        checkStack(2);
+        int len = Array.getLength(array);
+        C.lua_createtable(L, len, 0);
+        int tableIndex = getTop();
+        visited.put(array, tableIndex);
+        try {
+            for (int i = 0; i != len; ++i) {
+                pushFull(Array.get(array, i), visited);
+                C.lua_rawseti(L, tableIndex, i + 1);
+            }
+        } catch (Throwable e) {
+            setTop(tableIndex - 1);
+            throw e;
         }
     }
 
@@ -433,6 +490,29 @@ public abstract class AbstractLua implements Lua {
 
     @Override
     public @Nullable Map<?, ?> toMap(int index) {
+        return toMap(index, new HashMap<Long, Object>());
+    }
+
+    private @Nullable Object toObject(int index, Map<Long, Object> visited) {
+        LuaType type = type(index);
+        if (type == null) {
+            return null;
+        }
+        if (type == LuaType.TABLE) {
+            return toMap(index, visited);
+        }
+        return toObject(index);
+    }
+
+    private long safeToPointer(int index) {
+        try {
+            return C.lua_topointer(L, index);
+        } catch (UnsupportedOperationException ignored) {
+            return 0;
+        }
+    }
+
+    private @Nullable Map<?, ?> toMap(int index, Map<Long, Object> visited) {
         Object obj = toJavaObject(index);
         if (obj instanceof Map) {
             return ((Map<?, ?>) obj);
@@ -440,13 +520,28 @@ public abstract class AbstractLua implements Lua {
         checkStack(2);
         index = toAbsoluteIndex(index);
         if (C.lua_istable(L, index) == 1) {
-            C.lua_pushnil(L);
+            long ptr = safeToPointer(index);
+            if (ptr != 0) {
+                Object existing = visited.get(ptr);
+                if (existing instanceof Map) {
+                    return (Map<?, ?>) existing;
+                }
+            }
             Map<Object, Object> map = new LinkedHashMap<>();
-            while (C.lua_next(L, index) != 0) {
-                Object k = toObject(-2);
-                Object v = toObject(-1);
-                map.put(k, v);
-                pop(1);
+            if (ptr != 0) {
+                visited.put(ptr, map);
+            }
+            int top = getTop();
+            try {
+                C.lua_pushnil(L);
+                while (C.lua_next(L, index) != 0) {
+                    Object k = toObject(-2, visited);
+                    Object v = toObject(-1, visited);
+                    map.put(k, v);
+                    pop(1);
+                }
+            } finally {
+                setTop(top);
             }
             return map;
         }
@@ -455,19 +550,39 @@ public abstract class AbstractLua implements Lua {
 
     @Override
     public @Nullable List<?> toList(int index) {
+        return toList(index, new HashMap<Long, Object>());
+    }
+
+    private @Nullable List<?> toList(int index, Map<Long, Object> visited) {
         Object obj = toJavaObject(index);
         if (obj instanceof List) {
             return ((List<?>) obj);
         }
         checkStack(1);
+        index = toAbsoluteIndex(index);
         if (C.lua_istable(L, index) == 1) {
+            long ptr = safeToPointer(index);
+            if (ptr != 0) {
+                Object existing = visited.get(ptr);
+                if (existing instanceof List) {
+                    return (List<?>) existing;
+                }
+            }
             int length = rawLength(index);
             ArrayList<@Nullable Object> list = new ArrayList<>();
             list.ensureCapacity(length);
-            for (int i = 1; i <= length; i++) {
-                C.luaJ_rawgeti(L, index, i);
-                list.add(toObject(-1));
-                pop(1);
+            if (ptr != 0) {
+                visited.put(ptr, list);
+            }
+            int top = getTop();
+            try {
+                for (int i = 1; i <= length; i++) {
+                    C.luaJ_rawgeti(L, index, i);
+                    list.add(toObject(-1, visited));
+                    pop(1);
+                }
+            } finally {
+                setTop(top);
             }
             return list;
         }
