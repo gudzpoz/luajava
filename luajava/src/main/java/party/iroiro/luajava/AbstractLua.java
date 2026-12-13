@@ -86,8 +86,16 @@ public abstract class AbstractLua implements Lua {
      */
     protected AbstractLua(LuaNatives luaNative) {
         this.C = luaNative;
-        id = instances.add(this);
-        L = luaNative.luaL_newstate(id);
+        int allocatedId = instances.add(this);
+        long statePtr;
+        try {
+            statePtr = luaNative.luaL_newstate(allocatedId);
+        } catch (Throwable e) {
+            instances.remove(allocatedId);
+            throw e;
+        }
+        id = allocatedId;
+        L = statePtr;
         mainThread = this;
         subThreads = new LinkedList<>();
         loader = null;
@@ -659,11 +667,16 @@ public abstract class AbstractLua implements Lua {
     public AbstractLua newThread() {
         checkStack(1);
         LuaInstances.Token<AbstractLua> token = instances.add();
-        long K = C.luaJ_newthread(L, token.id);
-        AbstractLua lua = newThread(K, token.id, this.mainThread);
-        mainThread.addSubThread(lua);
-        token.setter.accept(lua);
-        return lua;
+        try {
+            long K = C.luaJ_newthread(L, token.id);
+            AbstractLua lua = newThread(K, token.id, this.mainThread);
+            mainThread.addSubThread(lua);
+            token.setter.accept(lua);
+            return lua;
+        } catch (Throwable e) {
+            instances.remove(token.id);
+            throw e;
+        }
     }
 
     /**
@@ -1109,8 +1122,13 @@ public abstract class AbstractLua implements Lua {
             return;
         }
         String message;
-        if (type(-1) == LuaType.STRING) {
-            message = Objects.requireNonNull(toString(-1));
+        if (getTop() > 0) {
+            LuaType errType = type(-1);
+            if (errType == LuaType.STRING) {
+                message = Objects.requireNonNull(toString(-1));
+            } else {
+                message = "Lua-side error";
+            }
             pop(1);
         } else {
             message = "Lua-side error";
