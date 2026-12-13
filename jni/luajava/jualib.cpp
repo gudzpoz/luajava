@@ -70,7 +70,7 @@ int javaImport(lua_State * L) {
   JNIEnv * env = getJNIEnv(L);
   int stateIndex = getStateIndex(L);
 
-  jstring str = env->NewStringUTF(className);
+  jstring str = luaJ_newstring(env, className);
   int ret = env->CallStaticIntMethod(juaapi_class, juaapi_import, (jint) stateIndex,
                                      str);
   env->DeleteLocalRef(str);
@@ -137,8 +137,8 @@ static int javaLoadlib(lua_State * L) {
   JNIEnv * env = getJNIEnv(L);
   int stateIndex = getStateIndex(L);
 
-  jstring classNameStr = env->NewStringUTF(className);
-  jstring methodNameStr = env->NewStringUTF(methodName);
+  jstring classNameStr = luaJ_newstring(env, className);
+  jstring methodNameStr = luaJ_newstring(env, methodName);
   int ret = env->CallStaticIntMethod(juaapi_class, juaapi_loadlib, (jint) stateIndex,
                                      classNameStr, methodNameStr);
   env->DeleteLocalRef(classNameStr);

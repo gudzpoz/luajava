@@ -286,6 +286,7 @@ overrideFunctions = {
     'luaL_newstate': [
         'long luaL_newstate(int lid)',
         '''lua_State* L = luaL_newstate();
+if (L == NULL) { return 0; }
 luaJavaSetup(L, env, lid);
 return (jlong) L;''',
         'int', 'lid',
@@ -454,7 +455,7 @@ f"""    /**
                     returns = f"j{returns}"
                 call = f"{returns} returnValueReceiver = ({returns}) {call}\n"
                 if returns == 'const char *':
-                    call += f"return env->NewStringUTF(returnValueReceiver);"
+                    call += f"return luaJ_newstring(env, returnValueReceiver);"
                 else:
                     call += f"return returnValueReceiver;"
             jni += f"\n{call}"
@@ -863,7 +864,9 @@ public class {className} implements LuaNatives {{
      */
     public void loadAsGlobal() {{
         GlobalLibraryLoader.register(this.getClass(), true);
-        reopenGlobal(loaded.get());
+        if (reopenGlobal(loaded.get()) != 0) {{
+            throw new IllegalStateException("Unable to reopen library globally: " + loaded.get());
+        }}
     }}
 
     private native int reopenGlobal(String file); /*
