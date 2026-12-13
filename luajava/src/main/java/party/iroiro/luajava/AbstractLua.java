@@ -979,37 +979,40 @@ public abstract class AbstractLua implements Lua {
         if (params == null) {
             params = EMPTY;
         }
-        for (int i = params.length - 1; i >= 0; i--) {
-            Object param = params[i];
-            if (param == null) {
-                pushNil();
-            } else {
-                pushJavaObject(param);
+        int top = getTop();
+        try {
+            for (int i = params.length - 1; i >= 0; i--) {
+                Object param = params[i];
+                if (param == null) {
+                    pushNil();
+                } else {
+                    pushJavaObjectOrArray(param);
+                }
             }
+            StringBuilder customSignature = new StringBuilder(params.length + 1);
+            for (Class<?> type : method.getParameterTypes()) {
+                appendCustomDescriptor(type, customSignature);
+            }
+            appendCustomDescriptor(method.getReturnType(), customSignature);
+            if (C.luaJ_invokespecial(
+                    L,
+                    method.getDeclaringClass(),
+                    method.getName(),
+                    Type.getMethodDescriptor(method),
+                    object,
+                    customSignature.toString()
+            ) == -1) {
+                Throwable javaError = getJavaError();
+                error((Throwable) null);
+                throw Objects.requireNonNull(javaError);
+            }
+            if (method.getReturnType() == Void.TYPE) {
+                return null;
+            }
+            return toJavaObject(-1);
+        } finally {
+            setTop(top);
         }
-        StringBuilder customSignature = new StringBuilder(params.length + 1);
-        for (Class<?> type : method.getParameterTypes()) {
-            appendCustomDescriptor(type, customSignature);
-        }
-        appendCustomDescriptor(method.getReturnType(), customSignature);
-        if (C.luaJ_invokespecial(
-                L,
-                method.getDeclaringClass(),
-                method.getName(),
-                Type.getMethodDescriptor(method),
-                object,
-                customSignature.toString()
-        ) == -1) {
-            Throwable javaError = getJavaError();
-            pop(1);
-            throw Objects.requireNonNull(javaError);
-        }
-        if (method.getReturnType() == Void.TYPE) {
-            return null;
-        }
-        Object ret = toJavaObject(-1);
-        pop(1);
-        return ret;
     }
 
     private void appendCustomDescriptor(Class<?> type, StringBuilder customSignature) {
