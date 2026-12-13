@@ -92,10 +92,22 @@ inline bool checkIfError (JNIEnv * env, lua_State * L) {
   }
   env->ExceptionClear();
   jstring message = (jstring) env->CallObjectMethod(e, throwable_tostring);
-  const char * str = env->GetStringUTFChars(message, NULL);
-  lua_pushstring(L, str);
-  env->ReleaseStringUTFChars(message, str);
-  env->DeleteLocalRef((jobject) message);
+  if (env->ExceptionCheck()) {
+    env->ExceptionClear();
+    message = NULL;
+  }
+  if (message != NULL) {
+    const char * str = env->GetStringUTFChars(message, NULL);
+    if (str != NULL) {
+      lua_pushstring(L, str);
+      env->ReleaseStringUTFChars(message, str);
+    } else {
+      lua_pushliteral(L, "(Java exception)");
+    }
+    env->DeleteLocalRef((jobject) message);
+  } else {
+    lua_pushliteral(L, "(Java exception)");
+  }
   luaJ_pushobject(env, L, (jobject) e);
   lua_setglobal(L, GLOBAL_THROWABLE);
   // https://stackoverflow.com/q/33481144/17780636

@@ -3,6 +3,7 @@
  */
 
 // Lua pollutes the global namespaces way too much, so we have to avoid ::std usages.
+#include <cstdlib>
 #include <cstring>
 
 // java.lang.Boolean
@@ -181,6 +182,11 @@ jvalue convertFromJobject(JNIEnv * env, jobject obj, char target) {
 int luaJ_invokespecial(JNIEnv * env, lua_State * L,
                        jclass clazz, const char * methodName, const char * sig,
                        jobject obj, const char * params) {
+  std::size_t paramsLen = std::strlen(params);
+  if (paramsLen == 0) {
+    lua_pushliteral(L, "empty params descriptor");
+    return -1;
+  }
   // TODO: Cache method IDs
   jmethodID method = bindJavaMethod(env, clazz, methodName, sig);
   RETURN_IF_ERROR(env, L);
@@ -189,7 +195,7 @@ int luaJ_invokespecial(JNIEnv * env, lua_State * L,
     return -1;
   }
   // The last character signifies the type of return value
-  int paramCount = std::strlen(params) - 1;
+  int paramCount = (int) (paramsLen - 1);
   char returnType = params[paramCount];
 
   // No, it is not standard C++, but using `new` would easily leak memory since lua_error longjmps away.
