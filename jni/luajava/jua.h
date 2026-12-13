@@ -68,7 +68,15 @@ jobject luaJ_dumptobuffer(lua_State * L);
 jobject luaJ_tobuffer(lua_State * L, int i);
 jobject luaJ_todirectbuffer(lua_State * L, int i);
 
+struct JavaUdata {
+  const void * tag;
+  jobject ref;
+};
+
+JavaUdata * luaJ_testudata(lua_State * L, int ud);
+JavaUdata * luaJ_testudata(lua_State * L, int ud, const char * reg);
 jobject * luaJ_checkudata(lua_State * L, int ud);
+jobject * luaJ_checkudata(lua_State * L, int ud, const char * reg);
 int luaJ_insertloader(lua_State * L, const char * searchers);
 
 int luaJ_invokespecial(JNIEnv * env, lua_State * L,

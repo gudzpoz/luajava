@@ -6,11 +6,11 @@
 #include <cstring>
 
 static int javaMethod(lua_State * L) {
-  if (luaL_testudata(L, 1, JAVA_OBJECT_META_REGISTRY) != NULL) {
+  if (luaJ_testudata(L, 1, JAVA_OBJECT_META_REGISTRY) != NULL) {
     return jobjectSigCall(L);
   }
 
-  if (luaL_testudata(L, 1, JAVA_CLASS_META_REGISTRY) != NULL) {
+  if (luaJ_testudata(L, 1, JAVA_CLASS_META_REGISTRY) != NULL) {
     return jclassSigCall(L);
   }
 
@@ -19,8 +19,8 @@ static int javaMethod(lua_State * L) {
 }
 
 static int javaNew(lua_State * L) {
-  if (luaL_testudata(L, 1, JAVA_CLASS_META_REGISTRY) != NULL
-    || luaL_testudata(L, 1, JAVA_OBJECT_META_REGISTRY) != NULL) {
+  if (luaJ_testudata(L, 1, JAVA_CLASS_META_REGISTRY) != NULL
+    || luaJ_testudata(L, 1, JAVA_OBJECT_META_REGISTRY) != NULL) {
     return jclassCall(L);
   } else {
     return luaL_error(L, "bad argument #1 to 'java.new': %s or %s expected",
@@ -84,7 +84,7 @@ static int javaProxy(lua_State * L) {
 }
 
 static int javaUnwrap(lua_State * L) {
-  jobject * data = (jobject *) luaL_checkudata(L, 1, JAVA_OBJECT_META_REGISTRY);
+  jobject * data = luaJ_checkudata(L, 1, JAVA_OBJECT_META_REGISTRY);
 
   JNIEnv * env = getJNIEnv(L);
   int stateIndex = getStateIndex(L);
@@ -93,19 +93,21 @@ static int javaUnwrap(lua_State * L) {
 }
 
 static int javaArray(lua_State * L) {
-  if (luaL_testudata(L, 1, JAVA_CLASS_META_REGISTRY) != NULL
-    || luaL_testudata(L, 1, JAVA_OBJECT_META_REGISTRY) != NULL) {
+  JavaUdata * u = luaJ_testudata(L, 1, JAVA_CLASS_META_REGISTRY);
+  if (u == NULL) {
+    u = luaJ_testudata(L, 1, JAVA_OBJECT_META_REGISTRY);
+  }
+  if (u != NULL) {
     JNIEnv * env = getJNIEnv(L);
     int stateIndex = getStateIndex(L);
     int top = lua_gettop(L);
-    jobject * data = (jobject *) lua_touserdata(L, 1);
     if (top == 2) {
       return checkOrError(env, L, env->CallStaticIntMethod(juaapi_class, juaapi_arraynew,
-        (jint) stateIndex, *data, (jint) lua_tointeger(L, 2)));
+        (jint) stateIndex, u->ref, (jint) lua_tointeger(L, 2)));
     }
     if (top > 2) {
       return checkOrError(env, L, env->CallStaticIntMethod(juaapi_class, juaapi_arraynew,
-        (jint) stateIndex, *data, (jint) (1 - top)));
+        (jint) stateIndex, u->ref, (jint) (1 - top)));
     }
     return luaL_error(L, "bad argument #2 to 'java.array': number expected, got none");
   }

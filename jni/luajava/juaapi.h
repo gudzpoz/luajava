@@ -11,8 +11,9 @@
  */
 template <const char *R>
 static int pushJ(lua_State * L, jobject obj) {
-  jobject * data = (jobject *) lua_newuserdata(L, sizeof(jobject));
-  *data = obj;
+  JavaUdata * data = (JavaUdata *) lua_newuserdata(L, sizeof(JavaUdata));
+  data->tag = R;
+  data->ref = obj;
 
   luaL_setmetatable(L, R);
   return 1;

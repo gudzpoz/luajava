@@ -227,10 +227,36 @@ int initBindings(JNIEnv * env) {
 #define LUA_METAFIELD_CALL "__call"
 #define LUA_METAFIELD_INDEX "__index"
 #define LUA_METAFIELD_NEWINDEX "__newindex"
+static JavaUdata * luaJ_testudata_raw(lua_State * L, int ud) {
+  if (lua_type(L, ud) != LUA_TUSERDATA) {
+    return NULL;
+  }
+  if ((size_t) luaJ_len(L, ud) != sizeof(JavaUdata)) {
+    return NULL;
+  }
+  JavaUdata * u = (JavaUdata *) lua_touserdata(L, ud);
+  if (u == NULL) {
+    return NULL;
+  }
+  if (u->tag != JAVA_OBJECT_META_REGISTRY &&
+      u->tag != JAVA_CLASS_META_REGISTRY &&
+      u->tag != JAVA_ARRAY_META_REGISTRY) {
+    return NULL;
+  }
+  return u;
+}
+
 static int gc(lua_State * L) {
-  jobject * data = (jobject *) luaJ_checkudata(L, 1);
-  JNIEnv * env = getJNIEnv(L);
-  env->DeleteGlobalRef(*data);
+  JavaUdata * u = luaJ_testudata_raw(L, 1);
+  if (u == NULL) {
+    return luaL_argerror(L, 1, "expecting a jarray/jclass/jobject");
+  }
+  if (u->ref != NULL) {
+    jobject ref = u->ref;
+    u->ref = NULL;
+    JNIEnv * env = getJNIEnv(L);
+    env->DeleteGlobalRef(ref);
+  }
   return 0;
 }
 /**
@@ -410,18 +436,8 @@ void luaJ_pusharray(JNIEnv * env, lua_State * L, jobject array) {
 }
 
 jobject luaJ_toobject(lua_State * L, int index) {
-    void * p = luaL_testudata(L, index, JAVA_OBJECT_META_REGISTRY);
-    if (p == NULL) {
-        p = luaL_testudata(L, index, JAVA_CLASS_META_REGISTRY);
-    }
-    if (p == NULL) {
-        p = luaL_testudata(L, index, JAVA_ARRAY_META_REGISTRY);
-    }
-    if (p == NULL) {
-        return NULL;
-    } else {
-        return *((jobject *) p);
-    }
+    JavaUdata * u = luaJ_testudata(L, index);
+    return u == NULL ? NULL : u->ref;
 }
 
 int luaJ_isobject(lua_State * L, int index) {
@@ -465,13 +481,36 @@ int luaJ_insertloader(lua_State * L, const char * searchers) {
   return 0;
 }
 
+JavaUdata * luaJ_testudata(lua_State * L, int ud) {
+  JavaUdata * u = luaJ_testudata_raw(L, ud);
+  return (u != NULL && u->ref != NULL) ? u : NULL;
+}
+
+JavaUdata * luaJ_testudata(lua_State * L, int ud, const char * reg) {
+  JavaUdata * u = luaJ_testudata(L, ud);
+  return (u != NULL && u->tag == reg) ? u : NULL;
+}
+
 jobject * luaJ_checkudata(lua_State * L, int ud) {
-  void * p = lua_touserdata(L, ud);
-  if (p == NULL) {
+  JavaUdata * u = luaJ_testudata(L, ud);
+  if (u == NULL) {
     luaL_argerror(L, ud, "expecting a jarray/jclass/jobject");
     return NULL;
   }
-  return (jobject *) p;
+  return &u->ref;
+}
+
+jobject * luaJ_checkudata(lua_State * L, int ud, const char * reg) {
+  JavaUdata * u = luaJ_testudata(L, ud);
+  if (u == NULL) {
+    luaL_argerror(L, ud, "expecting a jarray/jclass/jobject");
+    return NULL;
+  }
+  if (u->tag != reg) {
+    luaL_argerror(L, ud, reg);
+    return NULL;
+  }
+  return &u->ref;
 }
 
 void luaJ_gc(lua_State * L) {
