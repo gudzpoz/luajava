@@ -653,8 +653,10 @@ public class Lua52Natives implements LuaNatives {
      */
     public native int lua_getctx(long ptr, long ctx); /*
         lua_State * L = (lua_State *) ptr;
+        int ctxDummy = 0;
+        int * ctxPtr = ctx == 0 ? &ctxDummy : (int *) ctx;
 
-        jint returnValueReceiver = (jint) lua_getctx((lua_State *) L, (int *) ctx);
+        jint returnValueReceiver = (jint) lua_getctx((lua_State *) L, ctxPtr);
         return returnValueReceiver;
     */
 
@@ -2679,8 +2681,10 @@ public class Lua52Natives implements LuaNatives {
      */
     public native long lua_tointegerx(long ptr, int index, long isnum); /*
         lua_State * L = (lua_State *) ptr;
+        int isnumDummy = 0;
+        int * isnumPtr = isnum == 0 ? &isnumDummy : (int *) isnum;
 
-        jlong returnValueReceiver = (jlong) lua_tointegerx((lua_State *) L, (int) index, (int *) isnum);
+        jlong returnValueReceiver = (jlong) lua_tointegerx((lua_State *) L, (int) index, isnumPtr);
         return returnValueReceiver;
     */
 
@@ -2744,8 +2748,10 @@ public class Lua52Natives implements LuaNatives {
      */
     public native double lua_tonumberx(long ptr, int index, long isnum); /*
         lua_State * L = (lua_State *) ptr;
+        int isnumDummy = 0;
+        int * isnumPtr = isnum == 0 ? &isnumDummy : (int *) isnum;
 
-        jdouble returnValueReceiver = (jdouble) lua_tonumberx((lua_State *) L, (int) index, (int *) isnum);
+        jdouble returnValueReceiver = (jdouble) lua_tonumberx((lua_State *) L, (int) index, isnumPtr);
         return returnValueReceiver;
     */
 
@@ -2910,8 +2916,10 @@ public class Lua52Natives implements LuaNatives {
      */
     public native long lua_tounsignedx(long ptr, int index, long isnum); /*
         lua_State * L = (lua_State *) ptr;
+        int isnumDummy = 0;
+        int * isnumPtr = isnum == 0 ? &isnumDummy : (int *) isnum;
 
-        jlong returnValueReceiver = (jlong) lua_tounsignedx((lua_State *) L, (int) index, (int *) isnum);
+        jlong returnValueReceiver = (jlong) lua_tounsignedx((lua_State *) L, (int) index, isnumPtr);
         return returnValueReceiver;
     */
 
