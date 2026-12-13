@@ -21,16 +21,15 @@ android {
     defaultConfig {
         minSdk = 21
         targetSdk = 34
-        compileSdk = 33
+        compileSdk = 34
         versionCode = 1
-        versionName = '3.1'
+        versionName = rootProject.version.toString()
     }
 
     sourceSets { container ->
         luaVersions.each { v ->
             String ver = v
             container.create(ver) {
-                namespace = "${project(':').group}.${ver}"
                 manifest.srcFile 'AndroidManifest.xml'
                 jniLibs.srcDirs = ["${ver}-libs"]
             }
@@ -51,7 +50,7 @@ android {
     buildTypes { container ->
         release {
             minifyEnabled false
-            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            consumerProguardFiles 'proguard-rules.pro'
         }
         debug {
             matchingFallbacks ['release']
@@ -102,11 +101,10 @@ afterEvaluate {
                 luaVersions.each { v ->
                     String ver = v
                     String path = "${buildDir}/outputs/aar/android-${ver}-release.aar"
-                    file(path).getParentFile().mkdirs()
-                    file(path).createNewFile()
-                    container.artifact(path) {
+                    container.artifact(file(path)) {
                         classifier ver
                         extension 'aar'
+                        builtBy tasks.named('assemble')
                     }
                 }
             }
