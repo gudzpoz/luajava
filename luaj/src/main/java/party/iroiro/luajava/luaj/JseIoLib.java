@@ -35,9 +35,9 @@ public class JseIoLib extends IoLib {
         if (readMode) {
             return new FileImpl(Files.newInputStream(path), false);
         }
-        OutputStream outputStream = Files.newOutputStream(path,
-                StandardOpenOption.WRITE,
-                appendMode ? StandardOpenOption.APPEND : StandardOpenOption.CREATE);
+        OutputStream outputStream = appendMode
+                ? Files.newOutputStream(path, StandardOpenOption.WRITE, StandardOpenOption.CREATE, StandardOpenOption.APPEND)
+                : Files.newOutputStream(path, StandardOpenOption.WRITE, StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING);
         return new FileImpl(outputStream, false);
     }
 
@@ -87,7 +87,7 @@ public class JseIoLib extends IoLib {
 
         @Override
         public void write(LuaString string) throws IOException {
-            Objects.requireNonNull(out).write(string.m_bytes);
+            Objects.requireNonNull(out).write(string.m_bytes, string.m_offset, string.m_length);
         }
 
         @Override
