@@ -60,10 +60,14 @@ public class JavaLib extends TwoArgFunction {
                     return LuaValue.error("bad argument #1 to 'java.array': __jclass__ or __jobject__ expected");
                 }
                 JavaObject o = (JavaObject) args.arg1();
-                L.pushFrame();
-                L.pushAll(args);
-                return checkOrError(L, JuaAPI.arrayNew(
-                        L.lid, o.m_instance, args.narg() > 2 ? 1 - args.narg() : args.arg(2).checkint()));
+                int depth = L.pushFrame();
+                try {
+                    L.pushAll(args);
+                    return checkOrError(L, JuaAPI.arrayNew(
+                            L.lid, o.m_instance, args.narg() > 2 ? 1 - args.narg() : args.arg(2).checkint()));
+                } finally {
+                    L.restoreFrame(depth);
+                }
             }
         });
         VarArgFunction javaCaught = new VarArgFunction() {
@@ -97,25 +101,37 @@ public class JavaLib extends TwoArgFunction {
                     String packagePath = clazz.substring(0, clazz.length() - depth * 2);
                     return new PackageImporter(packagePath);
                 }
-                L.pushFrame();
-                return checkOrError(L, JuaAPI.javaImport(L.lid, clazz)).arg1();
+                int depth = L.pushFrame();
+                try {
+                    return checkOrError(L, JuaAPI.javaImport(L.lid, clazz)).arg1();
+                } finally {
+                    L.restoreFrame(depth);
+                }
             }
         });
         lib.set("loadlib", new TwoArgFunction() {
             @Override
             public LuaValue call(LuaValue clazz, LuaValue name) {
                 LuaJState L = LuaJNatives.instances.get(address);
-                L.pushFrame();
-                return checkOrError(L, JuaAPI.loadLib(L.lid, clazz.tojstring(), name.tojstring())).arg1();
+                int depth = L.pushFrame();
+                try {
+                    return checkOrError(L, JuaAPI.loadLib(L.lid, clazz.tojstring(), name.tojstring())).arg1();
+                } finally {
+                    L.restoreFrame(depth);
+                }
             }
         });
         lib.set("luaify", new OneArgFunction() {
             @Override
             public LuaValue call(LuaValue arg) {
                 LuaJState L = LuaJNatives.instances.get(address);
-                L.pushFrame();
-                L.pushAll(arg);
-                return checkOrError(L, JuaAPI.luaify(L.lid)).arg1();
+                int depth = L.pushFrame();
+                try {
+                    L.pushAll(arg);
+                    return checkOrError(L, JuaAPI.luaify(L.lid)).arg1();
+                } finally {
+                    L.restoreFrame(depth);
+                }
             }
         });
         lib.set("method", new ThreeArgFunction() {
@@ -126,15 +142,19 @@ public class JavaLib extends TwoArgFunction {
                     @Override
                     public Varargs invoke(Varargs args) {
                         LuaJState L = LuaJNatives.instances.get(address);
-                        L.pushFrame();
-                        L.pushAll(args);
-                        String sig = signature.isnil() ? "" : signature.tojstring();
-                        long stackinfo = JavaMetatables.emptyStackInfo(args.narg());
-                        return checkOrError(L, o instanceof JavaClass
-                                ? JuaAPI.classInvoke(L.lid, (Class<?>) o.m_instance,
-                                method.tojstring(), sig, stackinfo)
-                                : JuaAPI.objectInvoke(L.lid, o.m_instance,
-                                method.tojstring(), sig, stackinfo));
+                        int depth = L.pushFrame();
+                        try {
+                            L.pushAll(args);
+                            String sig = signature.isnil() ? "" : signature.tojstring();
+                            long stackinfo = JavaMetatables.emptyStackInfo(args.narg());
+                            return checkOrError(L, o instanceof JavaClass
+                                    ? JuaAPI.classInvoke(L.lid, (Class<?>) o.m_instance,
+                                    method.tojstring(), sig, stackinfo)
+                                    : JuaAPI.objectInvoke(L.lid, o.m_instance,
+                                    method.tojstring(), sig, stackinfo));
+                        } finally {
+                            L.restoreFrame(depth);
+                        }
                     }
                 };
             }
@@ -150,19 +170,27 @@ public class JavaLib extends TwoArgFunction {
                 if (!(o.m_instance instanceof Class)) {
                     return LuaValue.error("bad argument #1 to 'java.new'");
                 }
-                L.pushFrame();
-                L.pushAll(args);
-                long stackInfo = JavaMetatables.emptyStackInfo(args.narg() - 1);
-                return checkOrError(L, JuaAPI.classNew(L.lid, o.m_instance, stackInfo));
+                int depth = L.pushFrame();
+                try {
+                    L.pushAll(args);
+                    long stackInfo = JavaMetatables.emptyStackInfo(args.narg() - 1);
+                    return checkOrError(L, JuaAPI.classNew(L.lid, o.m_instance, stackInfo));
+                } finally {
+                    L.restoreFrame(depth);
+                }
             }
         });
         lib.set("proxy", new VarArgFunction() {
             @Override
             public Varargs invoke(Varargs args) {
                 LuaJState L = LuaJNatives.instances.get(address);
-                L.pushFrame();
-                L.pushAll(args);
-                return checkOrError(L, JuaAPI.proxy(L.lid));
+                int depth = L.pushFrame();
+                try {
+                    L.pushAll(args);
+                    return checkOrError(L, JuaAPI.proxy(L.lid));
+                } finally {
+                    L.restoreFrame(depth);
+                }
             }
         });
         lib.set("unwrap", new OneArgFunction() {
@@ -173,8 +201,12 @@ public class JavaLib extends TwoArgFunction {
                     return LuaValue.error("bad argument #1 to java.unwrap");
                 }
                 JavaObject o = (JavaObject) arg;
-                L.pushFrame();
-                return checkOrError(L, JuaAPI.unwrap(L.lid, o.m_instance)).arg1();
+                int depth = L.pushFrame();
+                try {
+                    return checkOrError(L, JuaAPI.unwrap(L.lid, o.m_instance)).arg1();
+                } finally {
+                    L.restoreFrame(depth);
+                }
             }
         });
         env.set("java", lib);
@@ -200,13 +232,16 @@ public class JavaLib extends TwoArgFunction {
             String name = key.checkjstring();
             LuaJState L = LuaJNatives.instances.get(address);
             String className = packagePath + "." + name;
-            L.pushFrame();
-            int i = JuaAPI.javaImport(L.lid, className);
-            if (i == -1) {
-                L.popFrame();
-                return new PackageImporter(className);
+            int depth = L.pushFrame();
+            try {
+                int i = JuaAPI.javaImport(L.lid, className);
+                if (i == -1) {
+                    return new PackageImporter(className);
+                }
+                return checkOrError(L, i).arg1();
+            } finally {
+                L.restoreFrame(depth);
             }
-            return checkOrError(L, i).arg1();
         }
     }
 }

@@ -890,9 +890,13 @@ public class LuaJNatives implements LuaNatives {
             @Override
             public Varargs invoke(Varargs args) {
                 L.setError(null);
-                L.pushFrame();
-                L.pushAll(args);
-                return checkOrError(L, f.__call(Jua.get(L.lid)));
+                int depth = L.pushFrame();
+                try {
+                    L.pushAll(args);
+                    return checkOrError(L, f.__call(Jua.get(L.lid)));
+                } finally {
+                    L.restoreFrame(depth);
+                }
             }
         });
     }
@@ -943,15 +947,23 @@ public class LuaJNatives implements LuaNatives {
         searchers.rawset(searchers.rawlen() + 1, new OneArgFunction() {
             @Override
             public LuaValue call(LuaValue arg) {
-                L.pushFrame();
-                return checkOrError(L, JuaAPI.load(L.lid, arg.checkjstring())).arg1();
+                int depth = L.pushFrame();
+                try {
+                    return checkOrError(L, JuaAPI.load(L.lid, arg.checkjstring())).arg1();
+                } finally {
+                    L.restoreFrame(depth);
+                }
             }
         });
         searchers.rawset(searchers.rawlen() + 1, new OneArgFunction() {
             @Override
             public LuaValue call(LuaValue arg) {
-                L.pushFrame();
-                return checkOrError(L, JuaAPI.loadModule(L.lid, arg.checkjstring())).arg1();
+                int depth = L.pushFrame();
+                try {
+                    return checkOrError(L, JuaAPI.loadModule(L.lid, arg.checkjstring())).arg1();
+                } finally {
+                    L.restoreFrame(depth);
+                }
             }
         });
         return 0;
@@ -1029,8 +1041,17 @@ public class LuaJNatives implements LuaNatives {
 
         @Override
         public Varargs invoke(Varargs args) {
+            Boolean prev = insideCoroutine.get();
             insideCoroutine.set(true);
-            return function.invoke(args);
+            try {
+                return function.invoke(args);
+            } finally {
+                if (prev == null) {
+                    insideCoroutine.remove();
+                } else {
+                    insideCoroutine.set(prev);
+                }
+            }
         }
 
         public static void setFunction(LuaJState L, LuaValue func) {
