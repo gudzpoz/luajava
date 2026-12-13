@@ -337,13 +337,15 @@ int getMainThreadId(lua_State * L) {
 }
 
 int createNewId(lua_State * L) {
+  luaL_checkstack(L, 2, "No more stack space available");
   int mainId = getMainThreadId(L);
   JNIEnv * env = getJNIEnv(L);
-  int lid = env->CallStaticIntMethod(juaapi_class, juaapi_threadnewid, mainId, (jlong) L);
+  jint lid = env->CallStaticIntMethod(juaapi_class, juaapi_threadnewid, mainId, (jlong) (uintptr_t) L);
+  checkOrError(env, L, lid);
   lua_pushthread(L);
   lua_pushinteger(L, lid);
   lua_settable(L, LUA_REGISTRYINDEX);
-  return lid;
+  return (int) lid;
 }
 
 void luaJ_removestateindex(lua_State * L) {
@@ -357,6 +359,7 @@ void luaJ_removestateindex(lua_State * L) {
 }
 
 int getStateIndex(lua_State * L) {
+  luaL_checkstack(L, 1, "No more stack space available");
   lua_Integer stateIndex;
   if (lua_pushthread(L) == 1) {
     /* Main thread */
@@ -415,24 +418,15 @@ lua_State * luaJ_newthread(lua_State * L, int lid) {
 }
 
 void luaJ_pushobject(JNIEnv * env, lua_State * L, jobject obj) {
-    jobject global = env->NewGlobalRef(obj);
-    if (global != NULL) {
-        pushJ<JAVA_OBJECT_META_REGISTRY>(L, global);
-    }
+    pushJ<JAVA_OBJECT_META_REGISTRY>(env, L, obj);
 }
 
 void luaJ_pushclass(JNIEnv * env, lua_State * L, jobject clazz) {
-    jobject global = env->NewGlobalRef(clazz);
-    if (global != NULL) {
-        pushJ<JAVA_CLASS_META_REGISTRY>(L, global);
-    }
+    pushJ<JAVA_CLASS_META_REGISTRY>(env, L, clazz);
 }
 
 void luaJ_pusharray(JNIEnv * env, lua_State * L, jobject array) {
-    jobject global = env->NewGlobalRef(array);
-    if (global != NULL) {
-        pushJ<JAVA_ARRAY_META_REGISTRY>(L, global);
-    }
+    pushJ<JAVA_ARRAY_META_REGISTRY>(env, L, array);
 }
 
 jobject luaJ_toobject(lua_State * L, int index) {
@@ -446,24 +440,39 @@ int luaJ_isobject(lua_State * L, int index) {
 
 void luaJ_pushfunction(JNIEnv * env, lua_State * L, jobject func) {
   luaJ_pushobject(env, L, func);
+  if (lua_isnil(L, -1)) {
+    return;
+  }
   lua_pushcclosure(L, &jfunctionWrapper, 1);
 }
 
 void luaJ_pushlstring(lua_State * L, unsigned char * buffer, int start, int size) {
-  lua_pushlstring(L, ((const char *) buffer) + start, size);
+  if (buffer == NULL || start < 0 || size < 0) {
+    lua_pushnil(L);
+    return;
+  }
+  lua_pushlstring(L, ((const char *) buffer) + start, (size_t) size);
 }
 
 int luaJ_loadbuffer(lua_State * L, unsigned char * buffer, int start, int size, const char * name) {
-    return luaL_loadbuffer(L, ((const char *) buffer) + start, size, name);
+    if (buffer == NULL || start < 0 || size < 0) {
+        lua_pushliteral(L, "invalid buffer or range");
+        return LUA_ERRRUN;
+    }
+    return luaL_loadbuffer(L, ((const char *) buffer) + start, (size_t) size, name);
 }
 
 int luaJ_dobuffer(lua_State * L, unsigned char * buffer, int start, int size, const char * name) {
-    return (luaL_loadbuffer(L, ((const char *) buffer) + start, size, name) || lua_pcall(L, 0, LUA_MULTRET, 0));
+    if (buffer == NULL || start < 0 || size < 0) {
+        lua_pushliteral(L, "invalid buffer or range");
+        return LUA_ERRRUN;
+    }
+    return (luaL_loadbuffer(L, ((const char *) buffer) + start, (size_t) size, name) || lua_pcall(L, 0, LUA_MULTRET, 0));
 }
 
 int luaJ_insertloader(lua_State * L, const char * searchers) {
   lua_getglobal(L, "package");
-  if (lua_isnil(L, -1)) {
+  if (!lua_istable(L, -1)) {
     lua_pop(L, 1);
     return -1;
   }
@@ -518,8 +527,14 @@ void luaJ_gc(lua_State * L) {
 }
 
 static jint nextCapacity(jint capacity, jint size) {
-  while (capacity > 0 && capacity < size) {
-    capacity <<= 1;
+  if (capacity <= 0) {
+    return -1;
+  }
+  while (capacity < size) {
+    if (capacity > INT_MAX / 2) {
+      return size;
+    }
+    capacity *= 2;
   }
   return capacity;
 }
@@ -536,18 +551,18 @@ int dumpBufferWriter(lua_State * L, const void * p, size_t sz, void * ud) {
     return 0;
   }
   DumpBuffer * dump = (DumpBuffer *) ud;
-  jint size = dump->size + sz;
-  if (size < 0) {
+  if (sz > (size_t) (INT_MAX - dump->size)) {
     /* Overflows */
     return 1;
   }
+  jint size = dump->size + (jint) sz;
   if (size > dump->capacity) {
     jint capacity = nextCapacity(dump->capacity, size);
-    if (capacity <= 0) {
+    if (capacity < size) {
       /* Overflows */
       return 1;
     }
-    void * buffer = realloc(dump->buffer, capacity);
+    void * buffer = realloc(dump->buffer, (size_t) capacity);
     if (buffer == NULL) {
       return 1;
     }
@@ -562,10 +577,19 @@ int dumpBufferWriter(lua_State * L, const void * p, size_t sz, void * ud) {
 static jobject toBuffer(JNIEnv * env, lua_State * L, const void * ptr, jint size) {
   jobject buffer = env->CallStaticObjectMethod(juaapi_class, juaapi_allocatedirect, (jint) size);
   if (checkIfError(env, L)) {
+    lua_pop(L, 1);
     return NULL;
   }
-  void * addr = env->GetDirectBufferAddress(buffer);
-  memcpy(addr, ptr, size);
+  if (buffer == NULL) {
+    return NULL;
+  }
+  if (size > 0) {
+    void * addr = env->GetDirectBufferAddress(buffer);
+    if (addr == NULL) {
+      return NULL;
+    }
+    memcpy(addr, ptr, (size_t) size);
+  }
   return buffer;
 }
 
@@ -573,7 +597,10 @@ jobject luaJ_dumptobuffer(lua_State * L) {
   DumpBuffer dump;
   dump.size = 0;
   dump.capacity = 4096;
-  dump.buffer = (unsigned char *) malloc(dump.capacity);
+  dump.buffer = (unsigned char *) malloc((size_t) dump.capacity);
+  if (dump.buffer == NULL) {
+    return NULL;
+  }
   if (luaJ_dump(L, dumpBufferWriter, &dump)) {
     free(dump.buffer);
     return NULL;
@@ -587,11 +614,11 @@ jobject luaJ_dumptobuffer(lua_State * L) {
 jobject luaJ_tobuffer(lua_State * L, int i) {
   size_t len;
   const char * str = lua_tolstring(L, i, &len);
-  if (str == NULL) {
+  if (str == NULL || len > (size_t) INT_MAX) {
     return NULL;
   }
   JNIEnv * env = getJNIEnv(L);
-  return toBuffer(env, L, str, len);
+  return toBuffer(env, L, str, (jint) len);
 }
 
 jobject luaJ_todirectbuffer(lua_State * L, int i) {
@@ -604,6 +631,7 @@ jobject luaJ_todirectbuffer(lua_State * L, int i) {
   /* Have to const_cast. We are to use it "asReadOnlyBuffer" on the Java side. */
   jobject buffer = env->NewDirectByteBuffer(const_cast<void *>(str), (jlong) len);
   if (checkIfError(env, L)) {
+    lua_pop(L, 1);
     return NULL;
   }
   return buffer;
