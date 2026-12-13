@@ -166,6 +166,8 @@ jvalue convertFromJobject(JNIEnv * env, jobject obj, char target) {
 // since we allow luaJ_invokespecial to be called in an unprotected environment.
 #define RETURN_IF_ERROR(env, L) \
     if (checkIfError(env, L)) { return -1; }
+#define FREE_ARGS() \
+    if (stack != args) { std::free(args); args = stack; }
 #define PUSH_OBJECT_OR_NIL(env, L, v)       \
     if (v.l == NULL) { lua_pushnil(L); }    \
     else { luaJ_pushobject(env, L, v.l);    \
@@ -173,6 +175,7 @@ jvalue convertFromJobject(JNIEnv * env, jobject obj, char target) {
 
 #define CALL_NONVIRTUAL(TYPE, FIELD, CLAZZ, CONSTRUCTOR)                    \
     v.FIELD = env->CallNonvirtual##TYPE##MethodA(obj, clazz, method, args); \
+    FREE_ARGS();                                                            \
     RETURN_IF_ERROR(env, L);                                                \
     v.l = env->NewObject(CLAZZ, CONSTRUCTOR, v.FIELD);                      \
     RETURN_IF_ERROR(env, L);                                                \
@@ -198,12 +201,22 @@ int luaJ_invokespecial(JNIEnv * env, lua_State * L,
   int paramCount = (int) (paramsLen - 1);
   char returnType = params[paramCount];
 
-  // No, it is not standard C++, but using `new` would easily leak memory since lua_error longjmps away.
-  jvalue args[paramCount];
+  jvalue stack[16];
+  jvalue *args = paramCount > 16
+    ? (jvalue *) std::malloc(sizeof(jvalue) * paramCount)
+    : stack;
+  if (args == NULL) {
+    lua_pushliteral(L, "out of memory allocating invokespecial args");
+    return -1;
+  }
   for (int i = 0; i < paramCount; ++i) {
     // Arguments are pushed on stack in reverse order
     args[i] = convertFromJobject(env, luaJ_toobject(L, -i - 1), params[i]);
-    RETURN_IF_ERROR(env, L);
+    if (env->ExceptionCheck()) {
+      FREE_ARGS();
+      checkIfError(env, L);
+      return -1;
+    }
   }
   lua_pop(L, paramCount);
 
@@ -211,6 +224,7 @@ int luaJ_invokespecial(JNIEnv * env, lua_State * L,
   switch (returnType) {
     case 'V':
       env->CallNonvirtualVoidMethodA(obj, clazz, method, args);
+      FREE_ARGS();
       return checkIfError(env, L) ? -1 : 0;
     case 'Z': // Boolean
       CALL_NONVIRTUAL(Boolean, z, java_lang_boolean_class,   boolean_constructor);
@@ -230,6 +244,7 @@ int luaJ_invokespecial(JNIEnv * env, lua_State * L,
       CALL_NONVIRTUAL(Short,   s, java_lang_short_class,     short_constructor);
     default:
       v.l = env->CallNonvirtualObjectMethodA(obj, clazz, method, args);
+      FREE_ARGS();
       RETURN_IF_ERROR(env, L);
       PUSH_OBJECT_OR_NIL(env, L, v);
       break;
