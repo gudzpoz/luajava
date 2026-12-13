@@ -88,6 +88,8 @@ public class Lua51 extends AbstractLua {
                 return LuaError.MEMORY;
             case LUA_ERRERR:
                 return LuaError.HANDLER;
+            case LUA_ERRFILE:
+                return LuaError.FILE;
             default:
                 throw new LuaException(LuaError.RUNTIME, "Unrecognized error code");
         }

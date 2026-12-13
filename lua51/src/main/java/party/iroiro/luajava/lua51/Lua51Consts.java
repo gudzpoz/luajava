@@ -265,6 +265,12 @@ public abstract class Lua51Consts {
     public static final int LUA_HOOKTAILRET = 4;
 
     /**
+     * Generated from lua51/jni/lua51/src/lauxlib.h (line 420):
+     * <pre><code>#define LUA_ERRFILE     (LUA_ERRERR+1)</code></pre>
+     */
+    public static final int LUA_ERRFILE = (LUA_ERRERR+1);
+
+    /**
      * Generated from lua51/jni/lua51/src/lauxlib.h (line 547):
      * <pre><code>#define LUA_NOREF       (-2)</code></pre>
      */
