@@ -165,12 +165,17 @@ jvalue convertFromJobject(JNIEnv * env, jobject obj, char target) {
 // since we allow luaJ_invokespecial to be called in an unprotected environment.
 #define RETURN_IF_ERROR(env, L) \
     if (checkIfError(env, L)) { return -1; }
+#define PUSH_OBJECT_OR_NIL(env, L, v)       \
+    if (v.l == NULL) { lua_pushnil(L); }    \
+    else { luaJ_pushobject(env, L, v.l);    \
+      env->DeleteLocalRef(v.l); }
 
 #define CALL_NONVIRTUAL(TYPE, FIELD, CLAZZ, CONSTRUCTOR)                    \
     v.FIELD = env->CallNonvirtual##TYPE##MethodA(obj, clazz, method, args); \
     RETURN_IF_ERROR(env, L);                                                \
     v.l = env->NewObject(CLAZZ, CONSTRUCTOR, v.FIELD);                      \
-    luaJ_pushobject(env, L, v.l);                                           \
+    RETURN_IF_ERROR(env, L);                                                \
+    PUSH_OBJECT_OR_NIL(env, L, v);                                          \
     break
 
 int luaJ_invokespecial(JNIEnv * env, lua_State * L,
@@ -178,6 +183,11 @@ int luaJ_invokespecial(JNIEnv * env, lua_State * L,
                        jobject obj, const char * params) {
   // TODO: Cache method IDs
   jmethodID method = bindJavaMethod(env, clazz, methodName, sig);
+  RETURN_IF_ERROR(env, L);
+  if (method == NULL) {
+    lua_pushliteral(L, "unable to bind method");
+    return -1;
+  }
   // The last character signifies the type of return value
   int paramCount = std::strlen(params) - 1;
   char returnType = params[paramCount];
@@ -215,7 +225,7 @@ int luaJ_invokespecial(JNIEnv * env, lua_State * L,
     default:
       v.l = env->CallNonvirtualObjectMethodA(obj, clazz, method, args);
       RETURN_IF_ERROR(env, L);
-      luaJ_pushobject(env, L, v.l);
+      PUSH_OBJECT_OR_NIL(env, L, v);
       break;
   }
 
