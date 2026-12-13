@@ -600,18 +600,32 @@ public class LuaJNatives implements LuaNatives {
     @Override
     public String lua_getupvalue(long ptr, int funcindex, int n) {
         LuaJState L = instances.get((int) ptr);
-        LuaClosure value = (LuaClosure) L.toLuaValue(funcindex);
-        L.push(value.upValues[n].getValue());
+        LuaValue v = L.toLuaValue(funcindex);
+        if (!(v instanceof LuaClosure)) {
+            return null;
+        }
+        LuaClosure value = (LuaClosure) v;
+        if (n < 1 || n > value.upValues.length) {
+            return null;
+        }
+        L.push(value.upValues[n - 1].getValue());
         return "";
     }
 
     @Override
     public String lua_setupvalue(long ptr, int funcindex, int n) {
         LuaJState L = instances.get((int) ptr);
-        LuaClosure up = (LuaClosure) L.toLuaValue(funcindex);
+        LuaValue v = L.toLuaValue(funcindex);
+        if (!(v instanceof LuaClosure)) {
+            return null;
+        }
+        LuaClosure up = (LuaClosure) v;
+        if (n < 1 || n > up.upValues.length) {
+            return null;
+        }
         LuaValue value = L.toLuaValue(-1);
         L.pop(1);
-        up.upValues[n].setValue(value);
+        up.upValues[n - 1].setValue(value);
         return "";
     }
 
@@ -655,7 +669,7 @@ public class LuaJNatives implements LuaNatives {
         if (meta.isnil()) {
             return 0;
         }
-        L.push(value);
+        L.push(meta);
         return 1;
 
     }
