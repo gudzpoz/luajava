@@ -109,7 +109,7 @@ inline bool checkIfError (JNIEnv * env, lua_State * L) {
     lua_pushliteral(L, "(Java exception)");
   }
   luaJ_pushobject(env, L, (jobject) e);
-  lua_setglobal(L, GLOBAL_THROWABLE);
+  lua_setfield(L, LUA_REGISTRYINDEX, GLOBAL_THROWABLE);
   // https://stackoverflow.com/q/33481144/17780636
   // env->DeleteLocalRef(e);
   return true;
@@ -118,7 +118,7 @@ inline bool checkIfError (JNIEnv * env, lua_State * L) {
 inline int checkOrError (JNIEnv * env, lua_State * L, jint ret) {
   if (!checkIfError(env, L) && ret >= 0) {
     lua_pushnil(L);
-    lua_setglobal(L, GLOBAL_THROWABLE);
+    lua_setfield(L, LUA_REGISTRYINDEX, GLOBAL_THROWABLE);
     return (int) ret;
   }
   return lua_error(L);
