@@ -19,8 +19,9 @@ static void luaL_setmetatable(lua_State * L, const char * tname) {
     lua_setmetatable(L, -2);
 }
 
-luaL_Reg allAvailableLibs[] = {
+static const luaL_Reg allAvailableLibs[] = {
     { "",        luaopen_base },
+    { "_G",      luaopen_base },
     { "package", luaopen_package },
     { "string",  luaopen_string },
     { "table",   luaopen_table },
