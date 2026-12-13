@@ -122,9 +122,8 @@ int initBoxingBindings(JNIEnv * env) {
 }
 
 jvalue convertFromJobject(JNIEnv * env, jobject obj, char target) {
-  jvalue value;
+  jvalue value = {};
   if (obj == NULL) {
-    value.l = NULL;
     return value;
   }
   switch (target) {
@@ -192,7 +191,7 @@ int luaJ_invokespecial(JNIEnv * env, lua_State * L,
   }
   lua_pop(L, paramCount);
 
-  jvalue v;
+  jvalue v = {};
   switch (returnType) {
     case 'V':
       env->CallNonvirtualVoidMethodA(obj, clazz, method, args);
