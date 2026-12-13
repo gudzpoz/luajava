@@ -5,12 +5,15 @@ import party.iroiro.luajava.Consts;
 import party.iroiro.luajava.Lua;
 import party.iroiro.luajava.LuaException;
 import party.iroiro.luajava.util.ClassUtils;
+import party.iroiro.luajava.value.AbstractLuaValue;
+import party.iroiro.luajava.value.ImmutableLuaValue;
 import party.iroiro.luajava.value.LuaValue;
 
 import javax.script.*;
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.Reader;
+import java.io.UncheckedIOException;
 import java.nio.ByteBuffer;
 import java.util.stream.Collectors;
 
@@ -42,10 +45,64 @@ public final class LuaScriptEngine extends AbstractScriptEngine implements Scrip
                 L.setGlobal(k);
             });
         }
-        scriptContext.getBindings(ScriptContext.ENGINE_SCOPE).forEach((k, v) -> {
-            L.push(v, Lua.Conversion.SEMI);
-            L.setGlobal(k);
-        });
+        Bindings engine = scriptContext.getBindings(ScriptContext.ENGINE_SCOPE);
+        if (engine != null) {
+            engine.forEach((k, v) -> {
+                L.push(v, Lua.Conversion.SEMI);
+                L.setGlobal(k);
+            });
+        }
+    }
+
+    private static LuaValue[] detachValues(Lua L, LuaValue[] values) {
+        for (int i = 0; i < values.length; i++) {
+            LuaValue v = values[i];
+            if (v == null || v instanceof ImmutableLuaValue) {
+                continue;
+            }
+            Lua.LuaType type = v.type();
+            if (type == Lua.LuaType.TABLE || type == Lua.LuaType.USERDATA) {
+                Object materialized = v.toJavaObject();
+                values[i] = new DetachedLuaValue(L, type, materialized, true);
+            } else {
+                values[i] = new DetachedLuaValue(L, type, null, false);
+            }
+        }
+        return values;
+    }
+
+    private static final class DetachedLuaValue extends AbstractLuaValue<Lua> {
+        private final Object value;
+        private final boolean materialized;
+
+        private DetachedLuaValue(Lua L, Lua.LuaType type, Object value, boolean materialized) {
+            super(L, type);
+            this.value = value;
+            this.materialized = materialized;
+        }
+
+        @Override
+        public void push(Lua target) {
+            if (!materialized) {
+                throw new IllegalStateException(
+                        "Lua state is closed; cannot push live " + type + " after JSR-223 eval()");
+            }
+            target.push(value, Lua.Conversion.FULL);
+        }
+
+        @Override
+        public Object toJavaObject() {
+            if (!materialized) {
+                throw new IllegalStateException(
+                        "Lua state is closed; cannot access live " + type + " after JSR-223 eval()");
+            }
+            return value;
+        }
+
+        @Override
+        public String toString() {
+            return materialized ? String.valueOf(value) : ("detached " + type);
+        }
     }
 
     @Override
@@ -54,7 +111,7 @@ public final class LuaScriptEngine extends AbstractScriptEngine implements Scrip
         assertNotNull(scriptContext, "context");
         try (Lua L = getLua()) {
             putContext(L, scriptContext);
-            LuaValue[] values = L.eval(script);
+            LuaValue[] values = detachValues(L, L.eval(script));
             return values.length == 0 ? null : values;
         } catch (LuaException e) {
             throw new ScriptException(e);
@@ -68,14 +125,13 @@ public final class LuaScriptEngine extends AbstractScriptEngine implements Scrip
 
     private String readAll(Reader reader) throws ScriptException {
         assertNotNull(reader, "reader");
-        BufferedReader bufferedReader = new BufferedReader(reader);
-        String code = bufferedReader.lines().collect(Collectors.joining("\n"));
-        try {
-            bufferedReader.close();
+        try (BufferedReader bufferedReader = new BufferedReader(reader)) {
+            return bufferedReader.lines().collect(Collectors.joining("\n"));
         } catch (IOException e) {
             throw new ScriptException(e);
+        } catch (UncheckedIOException e) {
+            throw new ScriptException(e.getCause() != null ? e.getCause() : e);
         }
-        return code;
     }
 
     @Override
@@ -96,9 +152,13 @@ public final class LuaScriptEngine extends AbstractScriptEngine implements Scrip
 
     @Override
     public CompiledScript compile(String s) throws ScriptException {
+        assertNotNull(s, "script");
         try (Lua L = getLua()) {
             L.load(s);
             ByteBuffer dump = L.dump();
+            if (dump == null) {
+                throw new ScriptException("Unable to dump compiled Lua script");
+            }
             return new CompiledScript() {
                 @Override
                 public Object eval(ScriptContext scriptContext) throws ScriptException {
@@ -106,13 +166,14 @@ public final class LuaScriptEngine extends AbstractScriptEngine implements Scrip
                     try (Lua L = getLua()) {
                         putContext(L, scriptContext);
                         int top = L.getTop();
-                        L.load(dump, "CompiledScript");
+                        L.load(dump.duplicate(), "CompiledScript");
                         L.pCall(0, Consts.LUA_MULTRET);
                         int returnCount = L.getTop() - top;
                         LuaValue[] returnValues = new LuaValue[returnCount];
                         for (int i = 0; i < returnCount; i++) {
                             returnValues[returnCount - i - 1] = L.get();
                         }
+                        detachValues(L, returnValues);
                         return returnValues.length == 0 ? null : returnValues;
                     } catch (LuaException e) {
                         throw new ScriptException(e);

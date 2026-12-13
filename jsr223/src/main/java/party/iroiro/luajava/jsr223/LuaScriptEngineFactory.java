@@ -55,9 +55,15 @@ public class LuaScriptEngineFactory implements ScriptEngineFactory {
         this.version = version;
         this.luaClass = luaClass;
 
-        names = Collections.singletonList(name.toLowerCase()
+        List<String> engineNames = new ArrayList<>(2);
+        String normalized = name.toLowerCase()
                 .replace(" ", "")
-                .replace(".", ""));
+                .replace(".", "");
+        engineNames.add(normalized);
+        if (!"lua".equals(normalized)) {
+            engineNames.add("lua");
+        }
+        names = Collections.unmodifiableList(engineNames);
     }
 
     @Override
@@ -98,18 +104,18 @@ public class LuaScriptEngineFactory implements ScriptEngineFactory {
     @Override
     public Object getParameter(String s) {
         switch (s) {
-            case "ENGINE":
+            case ScriptEngine.ENGINE:
                 return getEngineName();
-            case "ENGINE_VERSION":
+            case ScriptEngine.ENGINE_VERSION:
                 return getEngineVersion();
-            case "LANGUAGE":
+            case ScriptEngine.LANGUAGE:
                 return getLanguageName();
-            case "LANGUAGE_VERSION":
+            case ScriptEngine.LANGUAGE_VERSION:
                 return getLanguageVersion();
-            case "NAME":
+            case ScriptEngine.NAME:
                 return getNames().get(0);
             case "THREADING":
-                return "THREAD-ISOLATED";
+                return "STATELESS";
             default:
                 return null;
         }
@@ -143,20 +149,17 @@ public class LuaScriptEngineFactory implements ScriptEngineFactory {
         return new LuaScriptEngine(luaClass, this);
     }
 
-    private final static char[] HEX_LOOKUP = {
-            '0', '1', '2', '3', '4', '5', '6', '7',
-            '8', '9', 'a', 'b', 'c', 'd', 'e', 'f',
-    };
-
     @SuppressWarnings("SameParameterValue")
     private static String escape(String s, String prefix, String suffix) {
         byte[] bytes = s.getBytes(StandardCharsets.UTF_8);
         StringBuilder builder = new StringBuilder(bytes.length * 4 + prefix.length() + suffix.length());
         builder.append(prefix);
         for (byte b : bytes) {
-            builder.append("\\x");
-            builder.append(HEX_LOOKUP[b >> 4]);
-            builder.append(HEX_LOOKUP[b & 0x0F]);
+            int v = b & 0xFF;
+            builder.append('\\');
+            builder.append((char) ('0' + (v / 100)));
+            builder.append((char) ('0' + ((v / 10) % 10)));
+            builder.append((char) ('0' + (v % 10)));
         }
         builder.append(suffix);
         return builder.toString();
@@ -179,7 +182,12 @@ public class LuaScriptEngineFactory implements ScriptEngineFactory {
         if (wanted != null) {
             for (String[] engine : ENGINES) {
                 if (engine[3].equals(wanted) || ("lua" + engine[3]).equals(wanted)) {
-                    return engine;
+                    try {
+                        ClassUtils.forName(engine[2]);
+                        return engine;
+                    } catch (ClassNotFoundException e) {
+                        throw new LinkageError("Requested Lua provider not found: " + engine[2], e);
+                    }
                 }
             }
         }

@@ -3,7 +3,9 @@ package party.iroiro.luajava.jsr223;
 import org.junit.jupiter.api.Test;
 
 import java.lang.reflect.Field;
+import javax.script.ScriptEngine;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 
@@ -55,17 +57,17 @@ class LuaScriptEngineFactoryTest {
         mimeTypes.add("text/x-lua");
         mimeTypes.add("application/x-lua");
         assertIterableEquals(mimeTypes, factory.getMimeTypes());
-        assertIterableEquals(Collections.singletonList("lua54"), factory.getNames());
+        assertIterableEquals(Arrays.asList("lua54", "lua"), factory.getNames());
         assertEquals("Lua", factory.getLanguageName());
         assertEquals("5.4.9", factory.getLanguageVersion());
 
         String[][] params = {
-                {"ENGINE", "Lua 5.4"},
-                {"ENGINE_VERSION", "5.4.9"},
-                {"LANGUAGE", "Lua"},
-                {"LANGUAGE_VERSION", "5.4.9"},
-                {"NAME", "lua54"},
-                {"THREADING", "THREAD-ISOLATED"},
+                {ScriptEngine.ENGINE, "Lua 5.4"},
+                {ScriptEngine.ENGINE_VERSION, "5.4.9"},
+                {ScriptEngine.LANGUAGE, "Lua"},
+                {ScriptEngine.LANGUAGE_VERSION, "5.4.9"},
+                {ScriptEngine.NAME, "lua54"},
+                {"THREADING", "STATELESS"},
                 {"NONSENSE", null},
         };
         for (String[] param : params) {
@@ -87,8 +89,9 @@ class LuaScriptEngineFactoryTest {
                 factory.getProgram("print(1)", "print(2)")
         );
         assertEquals(
-                "print(\"\\x61\")",
+                "print(\"\\097\")",
                 factory.getOutputStatement("a")
         );
+        assertDoesNotThrow(() -> factory.getOutputStatement("中文"));
     }
 }
