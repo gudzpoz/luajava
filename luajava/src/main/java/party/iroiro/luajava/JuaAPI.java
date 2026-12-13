@@ -1038,7 +1038,7 @@ public abstract class JuaAPI {
             }
         } else if (type == Lua.LuaType.NUMBER) {
             if (clazz.isPrimitive() || Number.class.isAssignableFrom(clazz)) {
-                if (clazz == long.class && L.isInteger(index)) {
+                if ((clazz == long.class || clazz == Long.class) && L.isInteger(index)) {
                     return L.toInteger(index);
                 }
                 return convertNumber(L.toNumber(index), clazz);
@@ -1091,10 +1091,10 @@ public abstract class JuaAPI {
             throws IllegalArgumentException {
         if (clazz.isPrimitive()) {
             if (boolean.class == clazz) {
-                return i.intValue() != 0;
+                return i.doubleValue() != 0;
             }
             if (char.class == clazz) {
-                return (char) i.byteValue();
+                return (char) i.intValue();
             } else if (byte.class == clazz) {
                 return i.byteValue();
             } else if (short.class == clazz) {
@@ -1127,6 +1127,8 @@ public abstract class JuaAPI {
             return i.floatValue();
         } else if (Double.class == clazz) {
             return i.doubleValue();
+        } else if (Number.class == clazz) {
+            return i;
         }
         throw new IllegalArgumentException("Unsupported conversion");
     }
