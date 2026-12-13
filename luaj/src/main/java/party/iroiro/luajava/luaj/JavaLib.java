@@ -137,6 +137,9 @@ public class JavaLib extends TwoArgFunction {
         lib.set("method", new ThreeArgFunction() {
             @Override
             public LuaValue call(LuaValue object, LuaValue method, LuaValue signature) {
+                if (!(object instanceof JavaObject)) {
+                    return LuaValue.error("bad argument #1 to 'java.method': __jclass__ or __jobject__ expected");
+                }
                 JavaObject o = (JavaObject) object;
                 return new VarArgFunction() {
                     @Override

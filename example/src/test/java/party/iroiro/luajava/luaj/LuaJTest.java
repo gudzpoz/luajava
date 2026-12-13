@@ -171,11 +171,11 @@ public class LuaJTest {
             long p = L.getPointer();
 
             L.run("local a = 'up'; return function() return a end");
-            assertEquals("", natives.lua_getupvalue(p, -1, 0));
+            assertEquals("", natives.lua_getupvalue(p, -1, 1));
             assertEquals("up", L.toString(-1));
             L.pop(1);
             L.push("down");
-            assertEquals("", natives.lua_setupvalue(p, -2, 0));
+            assertEquals("", natives.lua_setupvalue(p, -2, 1));
             L.pCall(0, 1);
             assertEquals("down", L.toString(-1));
 
