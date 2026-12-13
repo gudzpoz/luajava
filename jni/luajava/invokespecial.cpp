@@ -41,27 +41,15 @@ jmethodID short_constructor         = NULL;
  * @return -1 on failure
  */
 int initBoxingBindings(JNIEnv * env) {
-  java_lang_boolean_class   = bindJavaClass(env, "java/lang/Boolean");
-  java_lang_character_class = bindJavaClass(env, "java/lang/Character");
-  java_lang_number_class    = bindJavaClass(env, "java/lang/Number");
-  java_lang_byte_class      = bindJavaClass(env, "java/lang/Byte");
-  java_lang_double_class    = bindJavaClass(env, "java/lang/Double");
-  java_lang_float_class     = bindJavaClass(env, "java/lang/Float");
-  java_lang_integer_class   = bindJavaClass(env, "java/lang/Integer");
-  java_lang_long_class      = bindJavaClass(env, "java/lang/Long");
-  java_lang_short_class     = bindJavaClass(env, "java/lang/Short");
-
-  if (java_lang_boolean_class      == NULL
-      || java_lang_character_class == NULL
-      || java_lang_number_class    == NULL
-      || java_lang_byte_class      == NULL
-      || java_lang_double_class    == NULL
-      || java_lang_float_class     == NULL
-      || java_lang_integer_class   == NULL
-      || java_lang_long_class      == NULL
-      || java_lang_short_class     == NULL) {
-    return -1;
-  }
+  if ((java_lang_boolean_class   = bindJavaClass(env, "java/lang/Boolean"))   == NULL) return -1;
+  if ((java_lang_character_class = bindJavaClass(env, "java/lang/Character")) == NULL) return -1;
+  if ((java_lang_number_class    = bindJavaClass(env, "java/lang/Number"))    == NULL) return -1;
+  if ((java_lang_byte_class      = bindJavaClass(env, "java/lang/Byte"))      == NULL) return -1;
+  if ((java_lang_double_class    = bindJavaClass(env, "java/lang/Double"))    == NULL) return -1;
+  if ((java_lang_float_class     = bindJavaClass(env, "java/lang/Float"))     == NULL) return -1;
+  if ((java_lang_integer_class   = bindJavaClass(env, "java/lang/Integer"))   == NULL) return -1;
+  if ((java_lang_long_class      = bindJavaClass(env, "java/lang/Long"))      == NULL) return -1;
+  if ((java_lang_short_class     = bindJavaClass(env, "java/lang/Short"))     == NULL) return -1;
 
   boolean_boolvalue   = bindJavaMethod(env, java_lang_boolean_class,
           "booleanValue", "()Z");
@@ -110,12 +98,14 @@ int initBoxingBindings(JNIEnv * env) {
   short_constructor     = bindJavaMethod(env, java_lang_short_class,
           "<init>", "(S)V");
 
-  if (byte_constructor       == NULL
-      || double_constructor  == NULL
-      || float_constructor   == NULL
-      || integer_constructor == NULL
-      || long_constructor    == NULL
-      || short_constructor   == NULL) {
+  if (boolean_constructor       == NULL
+      || character_constructor  == NULL
+      || byte_constructor       == NULL
+      || double_constructor     == NULL
+      || float_constructor      == NULL
+      || integer_constructor    == NULL
+      || long_constructor       == NULL
+      || short_constructor      == NULL) {
     return -1;
   }
 
