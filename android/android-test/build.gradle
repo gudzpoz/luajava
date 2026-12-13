@@ -15,7 +15,7 @@ group = rootProject.group
 version = rootProject.version
 
 ext {
-    luaVersions = ['lua51', 'lua52', 'lua53', 'lua54', 'luajit']
+    luaVersions = ['lua51', 'lua52', 'lua53', 'lua54', 'lua55', 'luajit']
 }
 
 // Lint involves an outdated version of Kotlin, which cause weird errors.
@@ -27,9 +27,9 @@ android {
     defaultConfig {
         minSdk = 21
         targetSdk = 34
-        compileSdk = 33
+        compileSdk = 34
         versionCode = 1
-        versionName = '3.1'
+        versionName = rootProject.version.toString()
         testInstrumentationRunner = 'androidx.test.runner.AndroidJUnitRunner'
     }
 
@@ -67,6 +67,7 @@ dependencies {
     implementation project(':lua52')
     implementation project(':lua53')
     implementation project(':lua54')
+    implementation project(':lua55')
     implementation project(':luajit')
     implementation project(':luaj')
     implementation project(':example:suite')
