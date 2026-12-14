@@ -83,5 +83,30 @@ public class FullCoverageJunkTest {
             assertThrows(LuaException.class, () -> L.convertType(10000));
             L.close();
         }
+        try (Lua51 L = new Lua51()) {
+            assertEquals(LuaException.LuaError.FILE, L.convertError(Lua51Consts.LUA_ERRFILE));
+        }
+        try (Lua52 L = new Lua52()) {
+            assertEquals(LuaException.LuaError.MEMORY, L.convertError(Lua52Consts.LUA_ERRMEM));
+            assertEquals(LuaException.LuaError.GC, L.convertError(Lua52Consts.LUA_ERRGCMM));
+            assertEquals(LuaException.LuaError.FILE, L.convertError(Lua52Consts.LUA_ERRFILE));
+        }
+        try (Lua53 L = new Lua53()) {
+            assertEquals(LuaException.LuaError.MEMORY, L.convertError(Lua53Consts.LUA_ERRMEM));
+            assertEquals(LuaException.LuaError.GC, L.convertError(Lua53Consts.LUA_ERRGCMM));
+            assertEquals(LuaException.LuaError.FILE, L.convertError(Lua53Consts.LUA_ERRFILE));
+        }
+        try (Lua54 L = new Lua54()) {
+            assertEquals(LuaException.LuaError.MEMORY, L.convertError(Lua54Consts.LUA_ERRMEM));
+            assertEquals(LuaException.LuaError.FILE, L.convertError(Lua54Consts.LUA_ERRFILE));
+        }
+        try (Lua55 L = new Lua55()) {
+            assertEquals(LuaException.LuaError.MEMORY, L.convertError(Lua55Consts.LUA_ERRMEM));
+            assertEquals(LuaException.LuaError.FILE, L.convertError(Lua55Consts.LUA_ERRFILE));
+        }
+        try (LuaJit L = new LuaJit()) {
+            assertEquals(LuaException.LuaError.MEMORY, L.convertError(LuaJitConsts.LUA_ERRMEM));
+            assertEquals(LuaException.LuaError.FILE, L.convertError(LuaJitConsts.LUA_ERRFILE));
+        }
     }
 }

@@ -1303,10 +1303,11 @@ public abstract class AbstractLua implements Lua {
 
     @Override
     public LuaValue get() {
+        if (getTop() == 0) {
+            return fromNull();
+        }
         LuaType type = type(-1);
         switch (Objects.requireNonNull(type)) {
-            case NONE:
-                return fromNull();
             case NIL:
                 pop(1);
                 return fromNull();
