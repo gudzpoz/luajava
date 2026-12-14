@@ -20,15 +20,28 @@ class LuaScriptEngineFactoryTest {
 
     @Test
     public void preferredVersionTest() {
-        // TODO: do we prefer Lua 5.5? Should be breaking?
-        System.setProperty("luajava.jsr-223", "54");
-        new LuaScriptEngineFactory();
-        System.setProperty("luajava.jsr-223", "jit");
-        new LuaScriptEngineFactory();
-        System.setProperty("luajava.jsr-223", "nope");
-        new LuaScriptEngineFactory();
-        System.clearProperty("luajava.jsr-223");
-        new LuaScriptEngineFactory();
+        try {
+            // TODO: do we prefer Lua 5.5? Should be breaking?
+            System.setProperty("luajava.jsr-223", "54");
+            new LuaScriptEngineFactory();
+            System.setProperty("luajava.jsr-223", "lua54");
+            new LuaScriptEngineFactory();
+            System.setProperty("luajava.jsr-223", "jit");
+            new LuaScriptEngineFactory();
+            System.setProperty("luajava.jsr-223", "nope");
+            new LuaScriptEngineFactory();
+            System.clearProperty("luajava.jsr-223");
+            new LuaScriptEngineFactory();
+        } finally {
+            System.clearProperty("luajava.jsr-223");
+        }
+    }
+
+    @Test
+    public void normalizedNameTest() {
+        LuaScriptEngineFactory factory = new LuaScriptEngineFactory(
+                "Lua", "5.4.9", "party.iroiro.luajava.lua54.Lua54");
+        assertIterableEquals(Collections.singletonList("lua"), factory.getNames());
     }
 
     @Test
@@ -41,9 +54,15 @@ class LuaScriptEngineFactoryTest {
             stash.add(engine[2]);
             engine[2] = "nonsense";
         }
-        assertThrows(LinkageError.class, LuaScriptEngineFactory::new);
-        for (int i = 0; i < engines.length; i++) {
-            engines[i][2] = stash.get(i);
+        try {
+            assertThrows(LinkageError.class, LuaScriptEngineFactory::new);
+            System.setProperty("luajava.jsr-223", "lua54");
+            assertThrows(LinkageError.class, LuaScriptEngineFactory::new);
+        } finally {
+            System.clearProperty("luajava.jsr-223");
+            for (int i = 0; i < engines.length; i++) {
+                engines[i][2] = stash.get(i);
+            }
         }
     }
 

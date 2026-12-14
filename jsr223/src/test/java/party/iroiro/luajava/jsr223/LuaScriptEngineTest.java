@@ -2,12 +2,15 @@ package party.iroiro.luajava.jsr223;
 
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import party.iroiro.luajava.Lua;
+import party.iroiro.luajava.lua54.Lua54;
 import party.iroiro.luajava.value.LuaValue;
 
 import javax.script.*;
 import java.io.IOException;
 import java.io.Reader;
 import java.io.StringReader;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -59,6 +62,45 @@ class LuaScriptEngineTest {
         lua.getBindings(ScriptContext.GLOBAL_SCOPE).put("javaTest1", "scopeTest");
         lua.getBindings(ScriptContext.ENGINE_SCOPE).put("javaTest2", "scopeTest");
         assertDoesNotThrow(() -> lua.eval("assert(javaTest1 .. javaTest2)"));
+
+        SimpleScriptContext emptyCtx = new SimpleScriptContext() {
+            @Override
+            public Bindings getBindings(int scope) {
+                return null;
+            }
+        };
+        assertNull(lua.eval("assert(true)", emptyCtx));
+    }
+
+    @Test
+    public void detachedValueTest() throws ScriptException {
+        LuaValue[] tableValues = (LuaValue[]) lua.eval("return {a = 1, b = 'hi'}");
+        assertEquals(1, tableValues.length);
+        assertEquals(Lua.LuaType.TABLE, tableValues[0].type());
+        Object obj = tableValues[0].toJavaObject();
+        assertInstanceOf(Map.class, obj);
+        assertEquals(1.0, ((Map<?, ?>) obj).get("a"));
+        assertEquals("hi", ((Map<?, ?>) obj).get("b"));
+        assertTrue(tableValues[0].toString().contains("a=1.0"));
+        try (Lua L = new Lua54()) {
+            tableValues[0].push(L);
+            L.getField(-1, "b");
+            assertEquals("hi", L.toString(-1));
+        }
+
+        LuaValue[] udValues = (LuaValue[]) lua.eval("return java.import('java.lang.StringBuilder')('ok')");
+        assertEquals(1, udValues.length);
+        assertEquals(Lua.LuaType.USERDATA, udValues[0].type());
+        assertEquals("ok", udValues[0].toJavaObject().toString());
+
+        LuaValue[] fnValues = (LuaValue[]) lua.eval("return function() return 1 end");
+        assertEquals(1, fnValues.length);
+        assertEquals(Lua.LuaType.FUNCTION, fnValues[0].type());
+        assertEquals("detached FUNCTION", fnValues[0].toString());
+        assertThrows(IllegalStateException.class, fnValues[0]::toJavaObject);
+        try (Lua L = new Lua54()) {
+            assertThrows(IllegalStateException.class, () -> fnValues[0].push(L));
+        }
     }
 
     @Test
@@ -76,6 +118,16 @@ class LuaScriptEngineTest {
             @Override
             public void close() throws IOException {
                 throw new IOException();
+            }
+        }));
+        assertThrows(ScriptException.class, () -> lua.eval(new Reader() {
+            @Override
+            public int read(char[] chars, int i, int i1) throws IOException {
+                throw new IOException("read failed");
+            }
+
+            @Override
+            public void close() {
             }
         }));
 
