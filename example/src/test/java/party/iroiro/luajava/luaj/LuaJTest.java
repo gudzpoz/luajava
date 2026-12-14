@@ -98,6 +98,7 @@ public class LuaJTest {
     public void memoryErrorCodeTest() {
         try (LuaJ L = new LuaJ()) {
             assertEquals(LuaException.LuaError.MEMORY, L.convertError(LuaJConsts.LUA_ERRMEM));
+            assertEquals(LuaException.LuaError.FILE, L.convertError(LuaJConsts.LUA_ERRFILE));
         }
     }
 
@@ -247,6 +248,83 @@ public class LuaJTest {
             L.openLibrary("os");
             L.openLibrary("string");
             L.openLibrary("table");
+            L.run("assert(io.stderr ~= nil)");
+        }
+    }
+
+    @Test
+    public void testLuaJEdgeCases() {
+        try (LuaJ L = new LuaJ()) {
+            LuaJNatives natives = (LuaJNatives) L.getLuaNatives();
+            long p = L.getPointer();
+
+            // Negative setTop (including underflow clamped to 0)
+            L.push(1);
+            L.push(2);
+            L.setTop(-2);
+            assertEquals(1, L.getTop());
+            L.setTop(-10);
+            assertEquals(0, L.getTop());
+
+            // lua_typename edge cases
+            assertEquals("no value", natives.lua_typename(p, LuaValue.TNONE));
+            assertEquals("unknown", natives.lua_typename(p, 999));
+
+            // LightUserdata.typename()
+            natives.lua_pushlightuserdata(p, 1000L);
+            L.setGlobal("lu");
+            L.run("assert(type(lu) == 'lightuserdata')");
+
+            // JavaMetatables __eq against non-JavaObject
+            L.set("obj", new Object());
+            L.run("assert(getmetatable(obj).__eq(obj, 123) == false)");
+
+            // lua_getupvalue / lua_setupvalue on non-closure and out-of-range index
+            L.push(123);
+            assertNull(natives.lua_getupvalue(p, -1, 1));
+            assertNull(natives.lua_setupvalue(p, -1, 1));
+            L.pop(1);
+            L.run("local a = 1; return function() return a end");
+            assertNull(natives.lua_getupvalue(p, -1, 0));
+            assertNull(natives.lua_getupvalue(p, -1, 2));
+            L.push(2);
+            assertNull(natives.lua_setupvalue(p, -2, 0));
+            assertNull(natives.lua_setupvalue(p, -2, 2));
+            L.pop(2);
+
+            // luaL_unref with non-positive ref is a no-op
+            natives.luaL_unref(p, LuaJConsts.LUA_REGISTRYINDEX, 0);
+            natives.luaL_unref(p, LuaJConsts.LUA_REGISTRYINDEX, -1);
+
+            // lua_newthread direct call
+            long subPtr = natives.lua_newthread(p);
+            assertTrue(subPtr > 0);
+            L.pop(1);
+
+            // Coroutine error on resume + nested coroutine resume
+            L.openLibrary("coroutine");
+            Lua errThread = L.newThread();
+            errThread.load("error('boom')");
+            assertThrows(LuaException.class, () -> errThread.resume(0));
+            L.pop(1);
+
+            L.run("local inner = coroutine.create(function() coroutine.yield(42) end)\n" +
+                    "local outer = coroutine.create(function()\n" +
+                    "  local ok, v = coroutine.resume(inner)\n" +
+                    "  assert(ok and v == 42)\n" +
+                    "  coroutine.yield(v + 1)\n" +
+                    "end)\n" +
+                    "local ok, res = coroutine.resume(outer)\n" +
+                    "assert(ok and res == 43)");
+
+            // luaJ_initloader when package or package.searchers is missing
+            assertEquals(0, natives.luaJ_initloader(p));
+            L.run("package = {}");
+            assertEquals(0, natives.luaJ_initloader(p));
+
+            // java.method invalid first arg
+            assertLuaThrows(L, "java.method(123, 'toString', '')",
+                    "bad argument #1 to 'java.method': __jclass__ or __jobject__ expected");
         }
     }
 
