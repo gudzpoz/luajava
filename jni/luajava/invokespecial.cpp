@@ -3,6 +3,7 @@
  */
 
 // Lua pollutes the global namespaces way too much, so we have to avoid ::std usages.
+#include <cstdlib>
 #include <cstring>
 
 // java.lang.Boolean
@@ -40,27 +41,15 @@ jmethodID short_constructor         = NULL;
  * @return -1 on failure
  */
 int initBoxingBindings(JNIEnv * env) {
-  java_lang_boolean_class   = bindJavaClass(env, "java/lang/Boolean");
-  java_lang_character_class = bindJavaClass(env, "java/lang/Character");
-  java_lang_number_class    = bindJavaClass(env, "java/lang/Number");
-  java_lang_byte_class      = bindJavaClass(env, "java/lang/Byte");
-  java_lang_double_class    = bindJavaClass(env, "java/lang/Double");
-  java_lang_float_class     = bindJavaClass(env, "java/lang/Float");
-  java_lang_integer_class   = bindJavaClass(env, "java/lang/Integer");
-  java_lang_long_class      = bindJavaClass(env, "java/lang/Long");
-  java_lang_short_class     = bindJavaClass(env, "java/lang/Short");
-
-  if (java_lang_boolean_class      == NULL
-      || java_lang_character_class == NULL
-      || java_lang_number_class    == NULL
-      || java_lang_byte_class      == NULL
-      || java_lang_double_class    == NULL
-      || java_lang_float_class     == NULL
-      || java_lang_integer_class   == NULL
-      || java_lang_long_class      == NULL
-      || java_lang_short_class     == NULL) {
-    return -1;
-  }
+  if ((java_lang_boolean_class   = bindJavaClass(env, "java/lang/Boolean"))   == NULL) return -1;
+  if ((java_lang_character_class = bindJavaClass(env, "java/lang/Character")) == NULL) return -1;
+  if ((java_lang_number_class    = bindJavaClass(env, "java/lang/Number"))    == NULL) return -1;
+  if ((java_lang_byte_class      = bindJavaClass(env, "java/lang/Byte"))      == NULL) return -1;
+  if ((java_lang_double_class    = bindJavaClass(env, "java/lang/Double"))    == NULL) return -1;
+  if ((java_lang_float_class     = bindJavaClass(env, "java/lang/Float"))     == NULL) return -1;
+  if ((java_lang_integer_class   = bindJavaClass(env, "java/lang/Integer"))   == NULL) return -1;
+  if ((java_lang_long_class      = bindJavaClass(env, "java/lang/Long"))      == NULL) return -1;
+  if ((java_lang_short_class     = bindJavaClass(env, "java/lang/Short"))     == NULL) return -1;
 
   boolean_boolvalue   = bindJavaMethod(env, java_lang_boolean_class,
           "booleanValue", "()Z");
@@ -109,12 +98,14 @@ int initBoxingBindings(JNIEnv * env) {
   short_constructor     = bindJavaMethod(env, java_lang_short_class,
           "<init>", "(S)V");
 
-  if (byte_constructor       == NULL
-      || double_constructor  == NULL
-      || float_constructor   == NULL
-      || integer_constructor == NULL
-      || long_constructor    == NULL
-      || short_constructor   == NULL) {
+  if (boolean_constructor       == NULL
+      || character_constructor  == NULL
+      || byte_constructor       == NULL
+      || double_constructor     == NULL
+      || float_constructor      == NULL
+      || integer_constructor    == NULL
+      || long_constructor       == NULL
+      || short_constructor      == NULL) {
     return -1;
   }
 
@@ -122,9 +113,8 @@ int initBoxingBindings(JNIEnv * env) {
 }
 
 jvalue convertFromJobject(JNIEnv * env, jobject obj, char target) {
-  jvalue value;
+  jvalue value = {};
   if (obj == NULL) {
-    value.l = NULL;
     return value;
   }
   switch (target) {
@@ -166,36 +156,65 @@ jvalue convertFromJobject(JNIEnv * env, jobject obj, char target) {
 // since we allow luaJ_invokespecial to be called in an unprotected environment.
 #define RETURN_IF_ERROR(env, L) \
     if (checkIfError(env, L)) { return -1; }
+#define FREE_ARGS() \
+    if (stack != args) { std::free(args); args = stack; }
+#define PUSH_OBJECT_OR_NIL(env, L, v)       \
+    if (v.l == NULL) { lua_pushnil(L); }    \
+    else { luaJ_pushobject(env, L, v.l);    \
+      env->DeleteLocalRef(v.l); }
 
 #define CALL_NONVIRTUAL(TYPE, FIELD, CLAZZ, CONSTRUCTOR)                    \
     v.FIELD = env->CallNonvirtual##TYPE##MethodA(obj, clazz, method, args); \
+    FREE_ARGS();                                                            \
     RETURN_IF_ERROR(env, L);                                                \
     v.l = env->NewObject(CLAZZ, CONSTRUCTOR, v.FIELD);                      \
-    luaJ_pushobject(env, L, v.l);                                           \
+    RETURN_IF_ERROR(env, L);                                                \
+    PUSH_OBJECT_OR_NIL(env, L, v);                                          \
     break
 
 int luaJ_invokespecial(JNIEnv * env, lua_State * L,
                        jclass clazz, const char * methodName, const char * sig,
                        jobject obj, const char * params) {
+  std::size_t paramsLen = std::strlen(params);
+  if (paramsLen == 0) {
+    lua_pushliteral(L, "empty params descriptor");
+    return -1;
+  }
   // TODO: Cache method IDs
   jmethodID method = bindJavaMethod(env, clazz, methodName, sig);
+  RETURN_IF_ERROR(env, L);
+  if (method == NULL) {
+    lua_pushliteral(L, "unable to bind method");
+    return -1;
+  }
   // The last character signifies the type of return value
-  int paramCount = std::strlen(params) - 1;
+  int paramCount = (int) (paramsLen - 1);
   char returnType = params[paramCount];
 
-  // No, it is not standard C++, but using `new` would easily leak memory since lua_error longjmps away.
-  jvalue args[paramCount];
+  jvalue stack[16];
+  jvalue *args = paramCount > 16
+    ? (jvalue *) std::malloc(sizeof(jvalue) * paramCount)
+    : stack;
+  if (args == NULL) {
+    lua_pushliteral(L, "out of memory allocating invokespecial args");
+    return -1;
+  }
   for (int i = 0; i < paramCount; ++i) {
     // Arguments are pushed on stack in reverse order
     args[i] = convertFromJobject(env, luaJ_toobject(L, -i - 1), params[i]);
-    RETURN_IF_ERROR(env, L);
+    if (env->ExceptionCheck()) {
+      FREE_ARGS();
+      checkIfError(env, L);
+      return -1;
+    }
   }
   lua_pop(L, paramCount);
 
-  jvalue v;
+  jvalue v = {};
   switch (returnType) {
     case 'V':
       env->CallNonvirtualVoidMethodA(obj, clazz, method, args);
+      FREE_ARGS();
       return checkIfError(env, L) ? -1 : 0;
     case 'Z': // Boolean
       CALL_NONVIRTUAL(Boolean, z, java_lang_boolean_class,   boolean_constructor);
@@ -215,8 +234,9 @@ int luaJ_invokespecial(JNIEnv * env, lua_State * L,
       CALL_NONVIRTUAL(Short,   s, java_lang_short_class,     short_constructor);
     default:
       v.l = env->CallNonvirtualObjectMethodA(obj, clazz, method, args);
+      FREE_ARGS();
       RETURN_IF_ERROR(env, L);
-      luaJ_pushobject(env, L, v.l);
+      PUSH_OBJECT_OR_NIL(env, L, v);
       break;
   }
 

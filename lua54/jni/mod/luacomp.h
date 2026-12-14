@@ -13,7 +13,7 @@ static inline void luaJ_openlib_call(lua_State * L, const char * libName, lua_CF
     lua_pop(L, 1);
 }
 
-luaL_Reg allAvailableLibs[] = {
+static const luaL_Reg allAvailableLibs[] = {
     { "",          luaopen_base },
     { "_G",        luaopen_base },
     { "package",   luaopen_package },

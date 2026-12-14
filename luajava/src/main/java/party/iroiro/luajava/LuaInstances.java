@@ -39,7 +39,7 @@ public class LuaInstances<T> {
 
     static {
         String shift = System.getProperty("LUAJAVA_INSTANCE_ID_SHIFT", "12");
-        int max = Integer.parseUnsignedInt(shift);
+        int max = Integer.parseInt(shift);
         SEGMENT_SHIFT = Math.max(4, Math.min(16, max));
         SEGMENT_MASK = (1 << SEGMENT_SHIFT) - 1;
     }
@@ -151,7 +151,7 @@ public class LuaInstances<T> {
     }
 
     private void pushFreeId(int id) {
-        int n = Thread.currentThread().hashCode() % freeHeads.length();
+        int n = (Thread.currentThread().hashCode() & 0x7fffffff) % freeHeads.length();
         Node oldHead, newHead;
         do {
             oldHead = freeHeads.get(n);
@@ -160,16 +160,23 @@ public class LuaInstances<T> {
     }
 
     private int popFreeId() {
-        int n = Thread.currentThread().hashCode() % freeHeads.length();
-        Node oldHead, newHead;
-        do {
-            oldHead = freeHeads.get(n);
-            if (oldHead == null) {
-                return -1;
+        int len = freeHeads.length();
+        int start = (Thread.currentThread().hashCode() & 0x7fffffff) % len;
+        for (int i = 0; i < len; i++) {
+            int n = (start + i) % len;
+            Node oldHead, newHead;
+            do {
+                oldHead = freeHeads.get(n);
+                if (oldHead == null) {
+                    break;
+                }
+                newHead = oldHead.next;
+            } while (!freeHeads.compareAndSet(n, oldHead, newHead));
+            if (oldHead != null) {
+                return oldHead.id;
             }
-            newHead = oldHead.next;
-        } while (!freeHeads.compareAndSet(n, oldHead, newHead));
-        return oldHead.id;
+        }
+        return -1;
     }
 
     private static class Node {

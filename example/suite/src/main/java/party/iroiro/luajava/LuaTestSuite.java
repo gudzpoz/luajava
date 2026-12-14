@@ -542,20 +542,21 @@ public class LuaTestSuite<T extends AbstractLua> {
             L.pop(2);
         }
         // Java uses modified UTF-8 coding...
+        // Instead of NewStringUTF, we use luaJ_newstring to correctly convert UTF-8
         L.push(ByteBuffer.wrap("🀄".getBytes(StandardCharsets.UTF_8)));
-        if (!LuaScriptSuite.isAndroid()) {
-            // This crashes Android API 21, but works for Android API >= 25 from my tests.
-            System.out.println("expected: 🀄, got: " + L.toString(-1));
+        if (L.getClass().getSimpleName().equals("LuaJ")) {
+            // Surprise: LuaJ has some round-trip costs and converts also into
+            // modified UTF-8 internally.
             assertNotEquals("🀄", L.toString(-1));
+        } else {
+            assertEquals("🀄", L.toString(-1));
         }
         L.pop(1);
-        // Surprise: LuaJ has some round-trip costs and converts also into
-        // modified UTF-8 internally.
     }
 
     private void testException() {
         L.push(new Object(), SEMI);
-        L.setGlobal(Lua.GLOBAL_THROWABLE);
+        L.setField(L.getLuaNatives().getRegistryIndex(), Lua.GLOBAL_THROWABLE);
         assertNull(L.getJavaError());
         String message = "Unexpected exception";
         L.push(L -> {

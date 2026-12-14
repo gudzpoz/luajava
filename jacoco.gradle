@@ -3,9 +3,8 @@ subprojects {
         apply plugin: 'jacoco'
 
         jacocoTestReport {
-            dependsOn layout.buildDirectory.files('jacoco/*.exec')
-
-            executionData.setFrom(project(':').layout.buildDirectory.files('jacoco/*.exec'))
+            dependsOn tasks.named('classes')
+            executionData.setFrom(fileTree(dir: project(':').layout.buildDirectory.dir('jacoco'), include: '*.exec'))
 
             reports {
                 xml.required = true
@@ -14,11 +13,9 @@ subprojects {
                 xml.outputLocation = layout.buildDirectory.file('reports/jacoco/report.xml')
             }
 
-            afterEvaluate {
-                classDirectories.setFrom(files(classDirectories.files.collect {
-                    fileTree(dir: it, exclude: '**/party/iroiro/luajava/util/**')
-                }))
-            }
+            classDirectories.setFrom(sourceSets.main.output.classesDirs.asFileTree.matching {
+                exclude '**/party/iroiro/luajava/util/**'
+            })
         }
 
         jacocoTestReport.shouldRunAfter project(':example').tasks.named('test')

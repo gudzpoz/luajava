@@ -25,6 +25,7 @@ public class LuaJState {
     protected final LuaThread thread;
     protected final List<List<LuaValue>> luaStacks;
     protected final LuaTable registry;
+    protected final List<Integer> childAddresses;
 
     protected final LuaTable jObjectMetatable = JavaMetatables.objectMetatable();
     protected final LuaTable jClassMetatable = JavaMetatables.classMetatable();
@@ -39,6 +40,7 @@ public class LuaJState {
         luaStacks = new ArrayList<>();
         luaStacks.add(new ArrayList<>());
         registry = (parent == null ? LuaValue.tableOf() : parent.registry);
+        childAddresses = (parent == null ? new ArrayList<Integer>() : parent.childAddresses);
     }
 
     protected List<LuaValue> stack() {
@@ -55,12 +57,19 @@ public class LuaJState {
 
     public void setTop(int top) {
         List<LuaValue> stack = stack();
+        if (top < 0) {
+            top = stack.size() + top + 1;
+            if (top < 0) {
+                top = 0;
+            }
+        }
         if (top == 0) {
             stack.clear();
         } else if (top <= stack.size()) {
             pop(stack.size() - top);
         } else {
-            for (int i = 0; i < top - stack.size(); i++) {
+            int diff = top - stack.size();
+            for (int i = 0; i < diff; i++) {
                 push(LuaValue.NIL);
             }
         }
@@ -155,20 +164,29 @@ public class LuaJState {
         }
     }
 
-    public void pushFrame() {
-        luaStacks.add(new ArrayList<>());
+    public int pushFrame() {
+        int depth = luaStacks.size();
+        luaStacks.add(new ArrayList<LuaValue>());
+        return depth;
     }
 
     public void popFrame() {
         luaStacks.remove(luaStacks.size() - 1);
     }
 
+    public void restoreFrame(int depth) {
+        while (luaStacks.size() > depth) {
+            luaStacks.remove(luaStacks.size() - 1);
+        }
+    }
+
     public Throwable getError() {
-        return (Throwable) globals.get(Lua.GLOBAL_THROWABLE).touserdata();
+        Object o = registry.get(Lua.GLOBAL_THROWABLE).touserdata();
+        return o instanceof Throwable ? (Throwable) o : null;
     }
 
     public void setError(Throwable e) {
-        globals.set(Lua.GLOBAL_THROWABLE, e == null
+        registry.set(Lua.GLOBAL_THROWABLE, e == null
                 ? LuaValue.NIL
                 : new JavaObject(unwrapLuaError(e), jObjectMetatable, address));
     }

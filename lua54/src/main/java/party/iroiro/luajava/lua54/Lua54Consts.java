@@ -44,9 +44,9 @@ public abstract class Lua54Consts {
 
     /**
      * Generated from lua54/jni/lua54/lua.h (line 21):
-     * <pre><code>#define LUA_VERSION_RELEASE	"4"</code></pre>
+     * <pre><code>#define LUA_VERSION_RELEASE	"9"</code></pre>
      */
-    public static final String LUA_VERSION_RELEASE = "4";
+    public static final String LUA_VERSION_RELEASE = "9";
 
     /**
      * Generated from lua54/jni/lua54/lua.h (line 23):
@@ -193,229 +193,235 @@ public abstract class Lua54Consts {
     public static final int LUA_RIDX_GLOBALS = 2;
 
     /**
-     * Generated from lua54/jni/lua54/lua.h (line 206):
+     * Generated from lua54/jni/lua54/lua.h (line 217):
      * <pre><code>#define LUA_OPSUB	1</code></pre>
      */
     public static final int LUA_OPSUB = 1;
 
     /**
-     * Generated from lua54/jni/lua54/lua.h (line 207):
+     * Generated from lua54/jni/lua54/lua.h (line 218):
      * <pre><code>#define LUA_OPMUL	2</code></pre>
      */
     public static final int LUA_OPMUL = 2;
 
     /**
-     * Generated from lua54/jni/lua54/lua.h (line 208):
+     * Generated from lua54/jni/lua54/lua.h (line 219):
      * <pre><code>#define LUA_OPMOD	3</code></pre>
      */
     public static final int LUA_OPMOD = 3;
 
     /**
-     * Generated from lua54/jni/lua54/lua.h (line 209):
+     * Generated from lua54/jni/lua54/lua.h (line 220):
      * <pre><code>#define LUA_OPPOW	4</code></pre>
      */
     public static final int LUA_OPPOW = 4;
 
     /**
-     * Generated from lua54/jni/lua54/lua.h (line 210):
+     * Generated from lua54/jni/lua54/lua.h (line 221):
      * <pre><code>#define LUA_OPDIV	5</code></pre>
      */
     public static final int LUA_OPDIV = 5;
 
     /**
-     * Generated from lua54/jni/lua54/lua.h (line 211):
+     * Generated from lua54/jni/lua54/lua.h (line 222):
      * <pre><code>#define LUA_OPIDIV	6</code></pre>
      */
     public static final int LUA_OPIDIV = 6;
 
     /**
-     * Generated from lua54/jni/lua54/lua.h (line 212):
+     * Generated from lua54/jni/lua54/lua.h (line 223):
      * <pre><code>#define LUA_OPBAND	7</code></pre>
      */
     public static final int LUA_OPBAND = 7;
 
     /**
-     * Generated from lua54/jni/lua54/lua.h (line 213):
+     * Generated from lua54/jni/lua54/lua.h (line 224):
      * <pre><code>#define LUA_OPBOR	8</code></pre>
      */
     public static final int LUA_OPBOR = 8;
 
     /**
-     * Generated from lua54/jni/lua54/lua.h (line 214):
+     * Generated from lua54/jni/lua54/lua.h (line 225):
      * <pre><code>#define LUA_OPBXOR	9</code></pre>
      */
     public static final int LUA_OPBXOR = 9;
 
     /**
-     * Generated from lua54/jni/lua54/lua.h (line 215):
+     * Generated from lua54/jni/lua54/lua.h (line 226):
      * <pre><code>#define LUA_OPSHL	10</code></pre>
      */
     public static final int LUA_OPSHL = 10;
 
     /**
-     * Generated from lua54/jni/lua54/lua.h (line 216):
+     * Generated from lua54/jni/lua54/lua.h (line 227):
      * <pre><code>#define LUA_OPSHR	11</code></pre>
      */
     public static final int LUA_OPSHR = 11;
 
     /**
-     * Generated from lua54/jni/lua54/lua.h (line 217):
+     * Generated from lua54/jni/lua54/lua.h (line 228):
      * <pre><code>#define LUA_OPUNM	12</code></pre>
      */
     public static final int LUA_OPUNM = 12;
 
     /**
-     * Generated from lua54/jni/lua54/lua.h (line 218):
+     * Generated from lua54/jni/lua54/lua.h (line 229):
      * <pre><code>#define LUA_OPBNOT	13</code></pre>
      */
     public static final int LUA_OPBNOT = 13;
 
     /**
-     * Generated from lua54/jni/lua54/lua.h (line 222):
+     * Generated from lua54/jni/lua54/lua.h (line 233):
      * <pre><code>#define LUA_OPEQ	0</code></pre>
      */
     public static final int LUA_OPEQ = 0;
 
     /**
-     * Generated from lua54/jni/lua54/lua.h (line 223):
+     * Generated from lua54/jni/lua54/lua.h (line 234):
      * <pre><code>#define LUA_OPLT	1</code></pre>
      */
     public static final int LUA_OPLT = 1;
 
     /**
-     * Generated from lua54/jni/lua54/lua.h (line 224):
+     * Generated from lua54/jni/lua54/lua.h (line 235):
      * <pre><code>#define LUA_OPLE	2</code></pre>
      */
     public static final int LUA_OPLE = 2;
 
     /**
-     * Generated from lua54/jni/lua54/lua.h (line 319):
+     * Generated from lua54/jni/lua54/lua.h (line 330):
      * <pre><code>#define LUA_GCSTOP		0</code></pre>
      */
     public static final int LUA_GCSTOP = 0;
 
     /**
-     * Generated from lua54/jni/lua54/lua.h (line 320):
+     * Generated from lua54/jni/lua54/lua.h (line 331):
      * <pre><code>#define LUA_GCRESTART		1</code></pre>
      */
     public static final int LUA_GCRESTART = 1;
 
     /**
-     * Generated from lua54/jni/lua54/lua.h (line 321):
+     * Generated from lua54/jni/lua54/lua.h (line 332):
      * <pre><code>#define LUA_GCCOLLECT		2</code></pre>
      */
     public static final int LUA_GCCOLLECT = 2;
 
     /**
-     * Generated from lua54/jni/lua54/lua.h (line 322):
+     * Generated from lua54/jni/lua54/lua.h (line 333):
      * <pre><code>#define LUA_GCCOUNT		3</code></pre>
      */
     public static final int LUA_GCCOUNT = 3;
 
     /**
-     * Generated from lua54/jni/lua54/lua.h (line 323):
+     * Generated from lua54/jni/lua54/lua.h (line 334):
      * <pre><code>#define LUA_GCCOUNTB		4</code></pre>
      */
     public static final int LUA_GCCOUNTB = 4;
 
     /**
-     * Generated from lua54/jni/lua54/lua.h (line 324):
+     * Generated from lua54/jni/lua54/lua.h (line 335):
      * <pre><code>#define LUA_GCSTEP		5</code></pre>
      */
     public static final int LUA_GCSTEP = 5;
 
     /**
-     * Generated from lua54/jni/lua54/lua.h (line 325):
+     * Generated from lua54/jni/lua54/lua.h (line 336):
      * <pre><code>#define LUA_GCSETPAUSE		6</code></pre>
      */
     public static final int LUA_GCSETPAUSE = 6;
 
     /**
-     * Generated from lua54/jni/lua54/lua.h (line 326):
+     * Generated from lua54/jni/lua54/lua.h (line 337):
      * <pre><code>#define LUA_GCSETSTEPMUL	7</code></pre>
      */
     public static final int LUA_GCSETSTEPMUL = 7;
 
     /**
-     * Generated from lua54/jni/lua54/lua.h (line 327):
+     * Generated from lua54/jni/lua54/lua.h (line 338):
      * <pre><code>#define LUA_GCISRUNNING		9</code></pre>
      */
     public static final int LUA_GCISRUNNING = 9;
 
     /**
-     * Generated from lua54/jni/lua54/lua.h (line 328):
+     * Generated from lua54/jni/lua54/lua.h (line 339):
      * <pre><code>#define LUA_GCGEN		10</code></pre>
      */
     public static final int LUA_GCGEN = 10;
 
     /**
-     * Generated from lua54/jni/lua54/lua.h (line 329):
+     * Generated from lua54/jni/lua54/lua.h (line 340):
      * <pre><code>#define LUA_GCINC		11</code></pre>
      */
     public static final int LUA_GCINC = 11;
 
     /**
-     * Generated from lua54/jni/lua54/lua.h (line 430):
+     * Generated from lua54/jni/lua54/lua.h (line 441):
      * <pre><code>#define LUA_HOOKCALL	0</code></pre>
      */
     public static final int LUA_HOOKCALL = 0;
 
     /**
-     * Generated from lua54/jni/lua54/lua.h (line 431):
+     * Generated from lua54/jni/lua54/lua.h (line 442):
      * <pre><code>#define LUA_HOOKRET	1</code></pre>
      */
     public static final int LUA_HOOKRET = 1;
 
     /**
-     * Generated from lua54/jni/lua54/lua.h (line 432):
+     * Generated from lua54/jni/lua54/lua.h (line 443):
      * <pre><code>#define LUA_HOOKLINE	2</code></pre>
      */
     public static final int LUA_HOOKLINE = 2;
 
     /**
-     * Generated from lua54/jni/lua54/lua.h (line 433):
+     * Generated from lua54/jni/lua54/lua.h (line 444):
      * <pre><code>#define LUA_HOOKCOUNT	3</code></pre>
      */
     public static final int LUA_HOOKCOUNT = 3;
 
     /**
-     * Generated from lua54/jni/lua54/lua.h (line 434):
+     * Generated from lua54/jni/lua54/lua.h (line 445):
      * <pre><code>#define LUA_HOOKTAILCALL 4</code></pre>
      */
     public static final int LUA_HOOKTAILCALL = 4;
 
     /**
-     * Generated from lua54/jni/lua54/lauxlib.h (line 538):
+     * Generated from lua54/jni/lua54/lauxlib.h (line 543):
      * <pre><code>#define LUA_GNAME	"_G"</code></pre>
      */
     public static final String LUA_GNAME = "_G";
 
     /**
-     * Generated from lua54/jni/lua54/lauxlib.h (line 549):
+     * Generated from lua54/jni/lua54/lauxlib.h (line 550):
+     * <pre><code>#define LUA_ERRFILE     (LUA_ERRERR+1)</code></pre>
+     */
+    public static final int LUA_ERRFILE = (LUA_ERRERR+1);
+
+    /**
+     * Generated from lua54/jni/lua54/lauxlib.h (line 554):
      * <pre><code>#define LUA_LOADED_TABLE	"_LOADED"</code></pre>
      */
     public static final String LUA_LOADED_TABLE = "_LOADED";
 
     /**
-     * Generated from lua54/jni/lua54/lauxlib.h (line 553):
+     * Generated from lua54/jni/lua54/lauxlib.h (line 558):
      * <pre><code>#define LUA_PRELOAD_TABLE	"_PRELOAD"</code></pre>
      */
     public static final String LUA_PRELOAD_TABLE = "_PRELOAD";
 
     /**
-     * Generated from lua54/jni/lua54/lauxlib.h (line 604):
+     * Generated from lua54/jni/lua54/lauxlib.h (line 609):
      * <pre><code>#define LUA_NOREF       (-2)</code></pre>
      */
     public static final int LUA_NOREF = (-2);
 
     /**
-     * Generated from lua54/jni/lua54/lauxlib.h (line 605):
+     * Generated from lua54/jni/lua54/lauxlib.h (line 610):
      * <pre><code>#define LUA_REFNIL      (-1)</code></pre>
      */
     public static final int LUA_REFNIL = (-1);
 
     /**
-     * Generated from lua54/jni/lua54/lauxlib.h (line 760):
+     * Generated from lua54/jni/lua54/lauxlib.h (line 765):
      * <pre><code>#define LUA_FILEHANDLE          "FILE*"</code></pre>
      */
     public static final String LUA_FILEHANDLE = "FILE*";

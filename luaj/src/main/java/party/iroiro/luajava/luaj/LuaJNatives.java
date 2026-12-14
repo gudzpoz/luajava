@@ -41,6 +41,13 @@ public class LuaJNatives implements LuaNatives {
 
     @Override
     public void lua_close(long ptr) {
+        LuaJState L = instances.get((int) ptr);
+        synchronized (L.childAddresses) {
+            for (Integer child : L.childAddresses) {
+                instances.remove(child);
+            }
+            L.childAddresses.clear();
+        }
         instances.remove((int) ptr);
     }
 
@@ -225,19 +232,13 @@ public class LuaJNatives implements LuaNatives {
     @Override
     public long lua_newthread(long ptr) {
         LuaJState L = instances.get((int) ptr);
-        LuaThread thread = new LuaThread(L.globals, new FunctionInvoker());
-        LuaInstances.Token<LuaJState> handle = instances.add();
-        handle.setter.accept(new LuaJState(handle.id, L.lid, L.globals, thread, L));
-        L.push(thread);
-        return handle.id;
+        return luaJ_newthread(ptr, L.lid);
     }
 
     protected LuaThread lua_create_thread(long ptr, LuaValue func) {
         LuaJState L = instances.get((int) ptr);
-        long J = lua_newthread(ptr);
-        LuaThread thread = (LuaThread) L.toLuaValue(-1);
-        L.pop(1);
-        FunctionInvoker.setFunction(instances.get((int) J), func.checkfunction());
+        LuaThread thread = new LuaThread(L.globals, new FunctionInvoker());
+        ((FunctionInvoker) thread.state.function).function = func.checkfunction();
         return thread;
     }
 
@@ -540,6 +541,9 @@ public class LuaJNatives implements LuaNatives {
     public String lua_tostring(long ptr, int index) {
         LuaJState L = instances.get((int) ptr);
         LuaValue value = L.toLuaValue(index);
+        if (!value.isstring()) {
+            return null;
+        }
         if (value.isnumber()) {
             value = value.tostring();
             L.replace(index, value);
@@ -566,10 +570,14 @@ public class LuaJNatives implements LuaNatives {
     }
 
     @Override
-    public String lua_typename(long ptr, int index) {
-        LuaJState L = instances.get((int) ptr);
-        LuaValue value = L.toLuaValue(index);
-        return value.typename();
+    public String lua_typename(long ptr, int tp) {
+        if (tp == LuaValue.TNONE) {
+            return "no value";
+        }
+        if (tp >= 0 && tp < LuaValue.TYPE_NAMES.length) {
+            return LuaValue.TYPE_NAMES[tp];
+        }
+        return "unknown";
     }
 
     @Override
@@ -600,18 +608,32 @@ public class LuaJNatives implements LuaNatives {
     @Override
     public String lua_getupvalue(long ptr, int funcindex, int n) {
         LuaJState L = instances.get((int) ptr);
-        LuaClosure value = (LuaClosure) L.toLuaValue(funcindex);
-        L.push(value.upValues[n].getValue());
+        LuaValue v = L.toLuaValue(funcindex);
+        if (!(v instanceof LuaClosure)) {
+            return null;
+        }
+        LuaClosure value = (LuaClosure) v;
+        if (n < 1 || n > value.upValues.length) {
+            return null;
+        }
+        L.push(value.upValues[n - 1].getValue());
         return "";
     }
 
     @Override
     public String lua_setupvalue(long ptr, int funcindex, int n) {
         LuaJState L = instances.get((int) ptr);
-        LuaClosure up = (LuaClosure) L.toLuaValue(funcindex);
+        LuaValue v = L.toLuaValue(funcindex);
+        if (!(v instanceof LuaClosure)) {
+            return null;
+        }
+        LuaClosure up = (LuaClosure) v;
+        if (n < 1 || n > up.upValues.length) {
+            return null;
+        }
         LuaValue value = L.toLuaValue(-1);
         L.pop(1);
-        up.upValues[n].setValue(value);
+        up.upValues[n - 1].setValue(value);
         return "";
     }
 
@@ -655,7 +677,7 @@ public class LuaJNatives implements LuaNatives {
         if (meta.isnil()) {
             return 0;
         }
-        L.push(value);
+        L.push(meta);
         return 1;
 
     }
@@ -737,11 +759,14 @@ public class LuaJNatives implements LuaNatives {
 
     @Override
     public String luaL_typename(long ptr, int index) {
-        return lua_typename(ptr, index);
+        return lua_typename(ptr, lua_type(ptr, index));
     }
 
     @Override
     public void luaL_unref(long ptr, int t, int ref) {
+        if (ref <= 0) {
+            return;
+        }
         LuaJState L = instances.get((int) ptr);
         LuaTable value = (LuaTable) L.toLuaValue(t);
         value.rawset(ref, LuaValue.NIL);
@@ -798,7 +823,7 @@ public class LuaJNatives implements LuaNatives {
         } else if (op == 0) {
             v = value1.eq(value2);
         } else {
-            v = value1.lt(value2).or(value1.eq(value2));
+            v = value1.lteq(value2);
         }
         return v.toboolean() ? 1 : 0;
     }
@@ -826,14 +851,17 @@ public class LuaJNatives implements LuaNatives {
             );
         } catch (LuaError e) {
             L.push(LuaValue.valueOf(e.toString()));
-            return LUA_ERRRUN;
+            return LUA_ERRSYNTAX;
         }
         return 0;
     }
 
     @Override
     public int luaJ_dobuffer(long ptr, Buffer buffer, int start, int size, String name) {
-        luaJ_loadbuffer(ptr, buffer, start, size, name);
+        int err = luaJ_loadbuffer(ptr, buffer, start, size, name);
+        if (err != 0) {
+            return err;
+        }
         return lua_pcall(ptr, 0, LUA_MULTRET, 0);
     }
 
@@ -853,13 +881,17 @@ public class LuaJNatives implements LuaNatives {
             L.thread.state.status = LuaThread.STATUS_INITIAL;
         }
         if (L.thread.state.status == LuaThread.STATUS_INITIAL) {
-            LuaValue func = L.toLuaValue(-nargs - 1);
+            LuaValue func = L.toLuaValue(-1);
             FunctionInvoker.setFunction(L, func);
             L.pop(1);
         }
         Varargs results = L.thread.resume(LuaValue.varargsOf(args));
-        for (int i = 1; i <= results.narg(); i++) {
+        boolean ok = results.arg1().toboolean();
+        for (int i = 2; i <= results.narg(); i++) {
             L.push(results.arg(i));
+        }
+        if (!ok) {
+            return LUA_ERRRUN;
         }
         return L.thread.state.status == LuaThread.STATUS_SUSPENDED ? LUA_YIELD : 0;
     }
@@ -890,9 +922,13 @@ public class LuaJNatives implements LuaNatives {
             @Override
             public Varargs invoke(Varargs args) {
                 L.setError(null);
-                L.pushFrame();
-                L.pushAll(args);
-                return checkOrError(L, f.__call(Jua.get(L.lid)));
+                int depth = L.pushFrame();
+                try {
+                    L.pushAll(args);
+                    return checkOrError(L, f.__call(Jua.get(L.lid)));
+                } finally {
+                    L.restoreFrame(depth);
+                }
             }
         });
     }
@@ -926,7 +962,15 @@ public class LuaJNatives implements LuaNatives {
 
     @Override
     public long luaJ_newthread(long ptr, int lid) {
-        return lua_newthread(ptr);
+        LuaJState L = instances.get((int) ptr);
+        LuaThread thread = new LuaThread(L.globals, new FunctionInvoker());
+        LuaInstances.Token<LuaJState> handle = instances.add();
+        handle.setter.accept(new LuaJState(handle.id, lid, L.globals, thread, L));
+        synchronized (L.childAddresses) {
+            L.childAddresses.add(handle.id);
+        }
+        L.push(thread);
+        return handle.id;
     }
 
     @Override
@@ -943,15 +987,23 @@ public class LuaJNatives implements LuaNatives {
         searchers.rawset(searchers.rawlen() + 1, new OneArgFunction() {
             @Override
             public LuaValue call(LuaValue arg) {
-                L.pushFrame();
-                return checkOrError(L, JuaAPI.load(L.lid, arg.checkjstring())).arg1();
+                int depth = L.pushFrame();
+                try {
+                    return checkOrError(L, JuaAPI.load(L.lid, arg.checkjstring())).arg1();
+                } finally {
+                    L.restoreFrame(depth);
+                }
             }
         });
         searchers.rawset(searchers.rawlen() + 1, new OneArgFunction() {
             @Override
             public LuaValue call(LuaValue arg) {
-                L.pushFrame();
-                return checkOrError(L, JuaAPI.loadModule(L.lid, arg.checkjstring())).arg1();
+                int depth = L.pushFrame();
+                try {
+                    return checkOrError(L, JuaAPI.loadModule(L.lid, arg.checkjstring())).arg1();
+                } finally {
+                    L.restoreFrame(depth);
+                }
             }
         });
         return 0;
@@ -964,7 +1016,11 @@ public class LuaJNatives implements LuaNatives {
 
     @Override
     public void luaJ_removestateindex(long ptr) {
-        // ignored
+        LuaJState L = instances.get((int) ptr);
+        synchronized (L.childAddresses) {
+            L.childAddresses.remove(Integer.valueOf((int) ptr));
+        }
+        instances.remove((int) ptr);
     }
 
     @Override
@@ -1005,9 +1061,9 @@ public class LuaJNatives implements LuaNatives {
             value = value.tostring();
             L.replace(index, value);
         }
-        byte[] bytes = ((LuaString) value).m_bytes;
-        ByteBuffer buffer = ByteBuffer.allocateDirect(bytes.length);
-        buffer.put(bytes);
+        LuaString luaStr = (LuaString) value;
+        ByteBuffer buffer = ByteBuffer.allocateDirect(luaStr.m_length);
+        buffer.put(luaStr.m_bytes, luaStr.m_offset, luaStr.m_length);
         buffer.flip();
         return buffer;
     }
@@ -1029,8 +1085,17 @@ public class LuaJNatives implements LuaNatives {
 
         @Override
         public Varargs invoke(Varargs args) {
+            Boolean prev = insideCoroutine.get();
             insideCoroutine.set(true);
-            return function.invoke(args);
+            try {
+                return function.invoke(args);
+            } finally {
+                if (prev == null) {
+                    insideCoroutine.remove();
+                } else {
+                    insideCoroutine.set(prev);
+                }
+            }
         }
 
         public static void setFunction(LuaJState L, LuaValue func) {

@@ -67,8 +67,17 @@ int luaJ_dobuffer(lua_State * L, unsigned char * buffer, int start, int size, co
 jobject luaJ_dumptobuffer(lua_State * L);
 jobject luaJ_tobuffer(lua_State * L, int i);
 jobject luaJ_todirectbuffer(lua_State * L, int i);
+jstring luaJ_newstring(JNIEnv * env, const char * str);
 
+struct JavaUdata {
+  const void * tag;
+  jobject ref;
+};
+
+JavaUdata * luaJ_testudata(lua_State * L, int ud);
+JavaUdata * luaJ_testudata(lua_State * L, int ud, const char * reg);
 jobject * luaJ_checkudata(lua_State * L, int ud);
+jobject * luaJ_checkudata(lua_State * L, int ud, const char * reg);
 int luaJ_insertloader(lua_State * L, const char * searchers);
 
 int luaJ_invokespecial(JNIEnv * env, lua_State * L,
@@ -84,21 +93,32 @@ inline bool checkIfError (JNIEnv * env, lua_State * L) {
   }
   env->ExceptionClear();
   jstring message = (jstring) env->CallObjectMethod(e, throwable_tostring);
-  const char * str = env->GetStringUTFChars(message, NULL);
-  lua_pushstring(L, str);
-  env->ReleaseStringUTFChars(message, str);
-  env->DeleteLocalRef((jobject) message);
+  if (env->ExceptionCheck()) {
+    env->ExceptionClear();
+    message = NULL;
+  }
+  if (message != NULL) {
+    const char * str = env->GetStringUTFChars(message, NULL);
+    if (str != NULL) {
+      lua_pushstring(L, str);
+      env->ReleaseStringUTFChars(message, str);
+    } else {
+      lua_pushliteral(L, "(Java exception)");
+    }
+    env->DeleteLocalRef((jobject) message);
+  } else {
+    lua_pushliteral(L, "(Java exception)");
+  }
   luaJ_pushobject(env, L, (jobject) e);
-  lua_setglobal(L, GLOBAL_THROWABLE);
-  // https://stackoverflow.com/q/33481144/17780636
-  // env->DeleteLocalRef(e);
+  lua_setfield(L, LUA_REGISTRYINDEX, GLOBAL_THROWABLE);
+  env->DeleteLocalRef(e);
   return true;
 }
 
 inline int checkOrError (JNIEnv * env, lua_State * L, jint ret) {
   if (!checkIfError(env, L) && ret >= 0) {
     lua_pushnil(L);
-    lua_setglobal(L, GLOBAL_THROWABLE);
+    lua_setfield(L, LUA_REGISTRYINDEX, GLOBAL_THROWABLE);
     return (int) ret;
   }
   return lua_error(L);

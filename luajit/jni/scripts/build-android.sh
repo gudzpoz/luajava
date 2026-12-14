@@ -1,6 +1,7 @@
 #!/usr/bin/env sh
 # https://github.com/mjansson/lua_lib/blob/master/lua/luajit/build-android.sh
 # https://github.com/LuaJIT/LuaJIT/issues/440#issuecomment-438809840
+set -e
 
 LUAJIT=.
 
@@ -8,9 +9,12 @@ BUILD_DIR=$LUAJIT/lib/android
 
 rm -rf $BUILD_DIR
 mkdir -p $BUILD_DIR
-rm *.a 1>/dev/null 2>/dev/null
+rm -f *.a
 
-HOST_OS=linux
+case "$(uname -s)" in
+    Darwin) HOST_OS=darwin ;;
+    *)      HOST_OS=linux  ;;
+esac
 NDK="${ANDROID_NDK_HOME:-$ANDROID_NDK_LATEST_HOME}"
 TOOLCHAIN=$NDK/toolchains/llvm/prebuilt/$HOST_OS-x86_64
 NDKB=$TOOLCHAIN/bin
@@ -20,7 +24,7 @@ echo "########## Building armv7-a ##########"
 TARGET=armv7a-linux-androideabi
 NDKP=$NDKB/${TARGET}-
 NDKCC=$NDKB/${TARGET}${NDKAPI}-clang
-NDKARCH="-march=armv7-a -mhard-float -mfpu=vfpv3-d16 -mfloat-abi=softfp -D_NDK_MATH_NO_SOFTFP=1 -marm -DNO_RTLD_DEFAULT=1"
+NDKARCH="-march=armv7-a -mfpu=vfpv3-d16 -mfloat-abi=softfp -D_NDK_MATH_NO_SOFTFP=1 -marm -DNO_RTLD_DEFAULT=1"
 make HOST_CC="i686-linux-gnu-gcc -m32" CROSS=$NDKP \
      STATIC_CC=$NDKCC DYNAMIC_CC="$NDKCC -fPIC" \
      TARGET_LD=$NDKCC TARGET_AR="$NDKB/llvm-ar rcus" TARGET_STRIP=$NDKB/llvm-strip \
@@ -49,7 +53,7 @@ make HOST_CC="i686-linux-gnu-gcc -m32" CROSS=$NDKP \
      TARGET_LD=$NDKCC TARGET_AR="$NDKB/llvm-ar rcus" TARGET_STRIP=$NDKB/llvm-strip \
      CFLAGS=-fPIC TARGET_FLAGS="$NDKARCH" \
      amalg
-mkdir $BUILD_DIR/x86
+mkdir -p $BUILD_DIR/x86
 mv $LUAJIT/src/libluajit.a $BUILD_DIR/x86/libluajit.a
 
 NDKAPI=21

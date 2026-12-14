@@ -272,12 +272,16 @@ void addPatchElfTask(String platform) {
     String folder = "build/jnigen/libs/${platform.toLowerCase()}"
     tasks.register(target) {
         doLast {
-            String file = projectDir.toPath().resolve(folder).toFile().listFiles(new FilenameFilter() {
+            File[] soFiles = projectDir.toPath().resolve(folder).toFile().listFiles(new FilenameFilter() {
                 @Override
                 boolean accept(File file, String s) {
                     return s.endsWith('.so')
                 }
-            })[0].toPath().toAbsolutePath().toString()
+            })
+            if (soFiles == null || soFiles.length == 0) {
+                throw new GradleException("No .so file found in ${folder}")
+            }
+            String file = soFiles[0].toPath().toAbsolutePath().toString()
 
             // patchelf: rename C23 symbols to old symbols
             logger.lifecycle('$ patchelf --version')
@@ -332,6 +336,10 @@ addPatchElfTask('Linux64')
 addPatchElfTask('LinuxARM32')
 addPatchElfTask('LinuxARM64')
 
+tasks.patchElfLinux32.dependsOn(tasks.jnigenBuildLinux_x86_32)
+tasks.patchElfLinux64.dependsOn(tasks.jnigenBuildLinux_x86_64)
+tasks.patchElfLinuxARM32.dependsOn(tasks.jnigenBuildLinux_Arm_32)
+tasks.patchElfLinuxARM64.dependsOn(tasks.jnigenBuildLinux_Arm_64)
 tasks.jnigenBuildLinux_x86_32.finalizedBy(tasks.patchElfLinux32)
 tasks.jnigenBuildLinux_x86_64.finalizedBy(tasks.patchElfLinux64)
 tasks.jnigenBuildLinux_Arm_32.finalizedBy(tasks.patchElfLinuxARM32)
@@ -344,16 +352,14 @@ tasks.jnigenBuildAllLinux.finalizedBy(
 )
 
 artifacts {
-    artifacts {
-        [
-                tasks.jnigenPackageAllAndroid,
-                tasks.jnigenPackageAllIOS,
-                tasks.jnigenPackageAllDesktop,
-        ].forEach { packageTask ->
-            packageTask.outputs.files.forEach { file ->
-                archives(file) {
-                    builtBy(packageTask)
-                }
+    [
+            tasks.jnigenPackageAllAndroid,
+            tasks.jnigenPackageAllIOS,
+            tasks.jnigenPackageAllDesktop,
+    ].forEach { packageTask ->
+        packageTask.outputs.files.forEach { file ->
+            archives(file) {
+                builtBy(packageTask)
             }
         }
     }

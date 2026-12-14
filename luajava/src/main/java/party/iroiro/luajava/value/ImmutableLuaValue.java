@@ -151,6 +151,11 @@ public abstract class ImmutableLuaValue<T extends @Nullable Object> extends Abst
         }
 
         @Override
+        public double toNumber() {
+            return value.doubleValue();
+        }
+
+        @Override
         public long toInteger() {
             return value;
         }
@@ -247,9 +252,9 @@ public abstract class ImmutableLuaValue<T extends @Nullable Object> extends Abst
      * @return a buffer Lua value
      */
     public static LuaValue BUFFER(Lua L, ByteBuffer buffer) {
-        ByteBuffer directBuffer = ByteBuffer.allocateDirect(buffer.limit());
-        buffer.position(0);
-        directBuffer.put(buffer);
+        ByteBuffer dup = buffer.duplicate();
+        ByteBuffer directBuffer = ByteBuffer.allocateDirect(dup.remaining());
+        directBuffer.put(dup);
         directBuffer.flip();
         return new ImmutableString(L, directBuffer.asReadOnlyBuffer());
     }

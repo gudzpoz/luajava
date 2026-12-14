@@ -10,11 +10,23 @@
  * Expects the obj is a global ref
  */
 template <const char *R>
-static int pushJ(lua_State * L, jobject obj) {
-  jobject * data = (jobject *) lua_newuserdata(L, sizeof(jobject));
-  *data = obj;
-
+static int pushJ(JNIEnv * env, lua_State * L, jobject obj) {
+  if (obj == NULL) {
+    lua_pushnil(L);
+    return 1;
+  }
+  JavaUdata * data = (JavaUdata *) lua_newuserdata(L, sizeof(JavaUdata));
+  data->tag = R;
+  data->ref = NULL;
   luaL_setmetatable(L, R);
+
+  jobject global = env->NewGlobalRef(obj);
+  if (global == NULL) {
+    lua_pop(L, 1);
+    lua_pushnil(L);
+    return 1;
+  }
+  data->ref = global;
   return 1;
 }
 

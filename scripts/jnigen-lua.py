@@ -286,6 +286,7 @@ overrideFunctions = {
     'luaL_newstate': [
         'long luaL_newstate(int lid)',
         '''lua_State* L = luaL_newstate();
+if (L == NULL) { return 0; }
 luaJavaSetup(L, env, lid);
 return (jlong) L;''',
         'int', 'lid',
@@ -435,6 +436,18 @@ f"""    /**
         returns = returnTypes[f.signature.returns]
         return f"    public native {returns} {f.name}({params});"
 
+    def _prepareParams(self, params: list[tuple[str, str]]):
+        call_params = []
+        prep = ""
+        for t, n in params:
+            if t == 'int *':
+                prep += f"int {n}Dummy = 0;\n"
+                prep += f"int * {n}Ptr = {n} == 0 ? &{n}Dummy : (int *) {n};\n"
+                call_params.append(f"{n}Ptr")
+                continue
+            call_params.append(f"({t}) {n}")
+        return prep, call_params
+
     def _jniGen(self, f: LuaAPI):
         if f.name in overrideFunctions:
             jni = overrideFunctions[f.name][1]
@@ -442,7 +455,9 @@ f"""    /**
             jni = ""
             if any(t == 'lua_State *' and n == 'L' for t, n in f.signature.params):
                 jni += "lua_State * L = (lua_State *) ptr;\n"
-            params = ', '.join(f"({t}) {n}" for t, n in f.signature.params)
+            prep, call_params = self._prepareParams(f.signature.params)
+            jni += prep
+            params = ', '.join(call_params)
             call = f"{f.original or f.name}({params});"
             if f.signature.returns != "void":
                 returns = returnTypes[f.signature.returns]
@@ -454,7 +469,7 @@ f"""    /**
                     returns = f"j{returns}"
                 call = f"{returns} returnValueReceiver = ({returns}) {call}\n"
                 if returns == 'const char *':
-                    call += f"return env->NewStringUTF(returnValueReceiver);"
+                    call += f"return luaJ_newstring(env, returnValueReceiver);"
                 else:
                     call += f"return returnValueReceiver;"
             jni += f"\n{call}"
@@ -863,7 +878,9 @@ public class {className} implements LuaNatives {{
      */
     public void loadAsGlobal() {{
         GlobalLibraryLoader.register(this.getClass(), true);
-        reopenGlobal(loaded.get());
+        if (reopenGlobal(loaded.get()) != 0) {{
+            throw new IllegalStateException("Unable to reopen library globally: " + loaded.get());
+        }}
     }}
 
     private native int reopenGlobal(String file); /*
@@ -948,7 +965,7 @@ else:
     name, output = getWhole(sys.argv[1], sys.argv[2])
     directory = os.path.join(sys.argv[3], *(sys.argv[2].split('.')))
     out = os.path.join(directory, name + '.java')
-    if input(f'Writing to {out}, continue? (yes/no) ') != None:
+    if input(f'Writing to {out}, continue? (yes/no) ').strip().lower() in ('y', 'yes'):
         os.makedirs(directory, exist_ok=True)
         f = open(out, 'w')
         f.write(output)

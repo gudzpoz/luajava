@@ -36,6 +36,9 @@ public class LuaTableValue extends AbstractRefLuaValue implements LuaValue {
     }
 
     private LuaValue putRaw(Object key, @Nullable Object value) {
+        if (key == null || (key instanceof LuaValue && ((LuaValue) key).type() == Lua.LuaType.NIL)) {
+            throw new NullPointerException("Lua table key cannot be nil");
+        }
         Lua L = state();
         push(L);
         L.push(key, Lua.Conversion.SEMI);
@@ -117,6 +120,7 @@ public class LuaTableValue extends AbstractRefLuaValue implements LuaValue {
             Lua L = state();
             return new Iterator<Entry<LuaValue, LuaValue>>() {
                 LuaValue keyRef = L.fromNull();
+                boolean canRemove = false;
 
                 @Override
                 public boolean hasNext() {
@@ -139,14 +143,16 @@ public class LuaTableValue extends AbstractRefLuaValue implements LuaValue {
                     LuaValue value = L.get();
                     keyRef = L.get();
                     L.pop(1);
+                    canRemove = true;
                     return new SimpleEntry<>(keyRef, value);
                 }
 
                 @Override
                 public void remove() {
-                    if (keyRef.type().equals(Lua.LuaType.NIL)) {
+                    if (!canRemove || keyRef.type().equals(Lua.LuaType.NIL)) {
                         throw new IllegalStateException();
                     }
+                    canRemove = false;
                     push(L);
                     keyRef.push(L);
                     L.pushNil();

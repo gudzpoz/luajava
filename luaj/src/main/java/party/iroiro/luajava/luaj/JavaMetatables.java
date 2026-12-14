@@ -78,9 +78,13 @@ public abstract class JavaMetatables {
                 LuaJState J = LuaJNatives.instances.get(array.L);
                 J.setError(null);
                 if (index.isnumber()) {
-                    J.pushFrame();
-                    return checkOrError(J,
-                            JuaAPI.arrayIndex(J.lid, array.m_instance, index.checkint())).arg1();
+                    int depth = J.pushFrame();
+                    try {
+                        return checkOrError(J,
+                                JuaAPI.arrayIndex(J.lid, array.m_instance, index.checkint())).arg1();
+                    } finally {
+                        J.restoreFrame(depth);
+                    }
                 }
                 return super.call(object, index);
             }
@@ -91,12 +95,16 @@ public abstract class JavaMetatables {
                 JavaArray array = (JavaArray) object;
                 LuaJState J = LuaJNatives.instances.get(array.L);
                 J.setError(null);
-                J.pushFrame();
-                J.push(LuaValue.NIL);
-                J.push(LuaValue.NIL);
-                J.push(value);
-                return checkOrError(J,
-                        JuaAPI.arrayNewIndex(J.lid, array.m_instance, index.checkint())).arg1();
+                int depth = J.pushFrame();
+                try {
+                    J.push(LuaValue.NIL);
+                    J.push(LuaValue.NIL);
+                    J.push(value);
+                    return checkOrError(J,
+                            JuaAPI.arrayNewIndex(J.lid, array.m_instance, index.checkint())).arg1();
+                } finally {
+                    J.restoreFrame(depth);
+                }
             }
         });
         table.set(EQ, new ObjectEq());
@@ -131,17 +139,21 @@ public abstract class JavaMetatables {
                 return new VarArgFunction() {
                     @Override
                     public Varargs invoke(Varargs args) {
-                        J.pushFrame();
-                        J.setError(null);
-                        if (!(args.arg1() instanceof JavaObject)) {
-                            return LuaValue.error("bad argument #1");
+                        int depth = J.pushFrame();
+                        try {
+                            J.setError(null);
+                            if (!(args.arg1() instanceof JavaObject)) {
+                                return LuaValue.error("bad argument #1");
+                            }
+                            J.pushAll(args);
+                            long stackInfo = emptyStackInfo(args.narg() - 1);
+                            int i = clazz
+                                    ? JuaAPI.classInvoke(J.lid, (Class<?>) o.m_instance, f, stackInfo)
+                                    : JuaAPI.objectInvoke(J.lid, o.m_instance, f, stackInfo);
+                            return checkOrError(J, i);
+                        } finally {
+                            J.restoreFrame(depth);
                         }
-                        J.pushAll(args);
-                        long stackInfo = emptyStackInfo(args.narg() - 1);
-                        int i = clazz
-                                ? JuaAPI.classInvoke(J.lid, (Class<?>) o.m_instance, f, stackInfo)
-                                : JuaAPI.objectInvoke(J.lid, o.m_instance, f, stackInfo);
-                        return checkOrError(J, i);
                     }
                 };
             }
@@ -161,14 +173,18 @@ public abstract class JavaMetatables {
             String f = field.checkjstring();
             LuaJState J = LuaJNatives.instances.get(o.L);
             J.setError(null);
-            J.pushFrame();
-            J.push(null);
-            J.push(null);
-            J.push(value);
-            int i = clazz
-                ? JuaAPI.classNewIndex(J.lid, (Class<?>) o.m_instance, f)
-                : JuaAPI.objectNewIndex(J.lid, o.m_instance, f);
-            return checkOrError(J, i).arg1();
+            int depth = J.pushFrame();
+            try {
+                J.push(LuaValue.NIL);
+                J.push(LuaValue.NIL);
+                J.push(value);
+                int i = clazz
+                    ? JuaAPI.classNewIndex(J.lid, (Class<?>) o.m_instance, f)
+                    : JuaAPI.objectNewIndex(J.lid, o.m_instance, f);
+                return checkOrError(J, i).arg1();
+            } finally {
+                J.restoreFrame(depth);
+            }
         }
     }
 

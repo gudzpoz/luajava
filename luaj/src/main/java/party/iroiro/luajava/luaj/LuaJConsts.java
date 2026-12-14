@@ -23,6 +23,18 @@ public abstract class LuaJConsts {
 
     public static final String LUA_COPYRIGHT = "Copyright (C) 2012 luaj.org";
 
+    /**
+     * Generated from lua51/jni/lua51/src/lua.h (line 23):
+     * <pre><code>#define LUA_AUTHORS 	"R. Ierusalimschy, L. H. de Figueiredo &amp; W. Celes"</code></pre>
+     */
+    public static final String LUA_AUTHORS = "R. Ierusalimschy, L. H. de Figueiredo & W. Celes";
+
+    /**
+     * Generated from lua51/jni/lua51/src/lua.h (line 27):
+     * <pre><code>#define	LUA_SIGNATURE	"\033Lua"</code></pre>
+     */
+    public static final String LUA_SIGNATURE = "\033Lua";
+
     public static final int LUA_MULTRET = Lua.LUA_MULTRET;
 
     /**
@@ -100,10 +112,16 @@ public abstract class LuaJConsts {
     public static final int LUA_MINSTACK = 20;
 
     /**
+     * Generated from lua51/jni/lua51/src/lauxlib.h (line 420):
+     * <pre><code>#define LUA_ERRFILE     (LUA_ERRERR+1)</code></pre>
+     */
+    public static final int LUA_ERRFILE = (LUA_ERRERR+1);
+
+    /**
      * Generated from lua51/jni/lua51/src/lauxlib.h (line 547):
      * <pre><code>#define LUA_NOREF       (-2)</code></pre>
      */
-    public static final int LUA_NOREF = 0;
+    public static final int LUA_NOREF = (-2);
 
     /**
      * Generated from lua51/jni/lua51/src/lauxlib.h (line 548):

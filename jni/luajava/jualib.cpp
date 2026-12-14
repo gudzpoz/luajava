@@ -6,11 +6,11 @@
 #include <cstring>
 
 static int javaMethod(lua_State * L) {
-  if (luaL_testudata(L, 1, JAVA_OBJECT_META_REGISTRY) != NULL) {
+  if (luaJ_testudata(L, 1, JAVA_OBJECT_META_REGISTRY) != NULL) {
     return jobjectSigCall(L);
   }
 
-  if (luaL_testudata(L, 1, JAVA_CLASS_META_REGISTRY) != NULL) {
+  if (luaJ_testudata(L, 1, JAVA_CLASS_META_REGISTRY) != NULL) {
     return jclassSigCall(L);
   }
 
@@ -19,8 +19,8 @@ static int javaMethod(lua_State * L) {
 }
 
 static int javaNew(lua_State * L) {
-  if (luaL_testudata(L, 1, JAVA_CLASS_META_REGISTRY) != NULL
-    || luaL_testudata(L, 1, JAVA_OBJECT_META_REGISTRY) != NULL) {
+  if (luaJ_testudata(L, 1, JAVA_CLASS_META_REGISTRY) != NULL
+    || luaJ_testudata(L, 1, JAVA_OBJECT_META_REGISTRY) != NULL) {
     return jclassCall(L);
   } else {
     return luaL_error(L, "bad argument #1 to 'java.new': %s or %s expected",
@@ -70,7 +70,7 @@ int javaImport(lua_State * L) {
   JNIEnv * env = getJNIEnv(L);
   int stateIndex = getStateIndex(L);
 
-  jstring str = env->NewStringUTF(className);
+  jstring str = luaJ_newstring(env, className);
   int ret = env->CallStaticIntMethod(juaapi_class, juaapi_import, (jint) stateIndex,
                                      str);
   env->DeleteLocalRef(str);
@@ -84,7 +84,7 @@ static int javaProxy(lua_State * L) {
 }
 
 static int javaUnwrap(lua_State * L) {
-  jobject * data = (jobject *) luaL_checkudata(L, 1, JAVA_OBJECT_META_REGISTRY);
+  jobject * data = luaJ_checkudata(L, 1, JAVA_OBJECT_META_REGISTRY);
 
   JNIEnv * env = getJNIEnv(L);
   int stateIndex = getStateIndex(L);
@@ -93,19 +93,23 @@ static int javaUnwrap(lua_State * L) {
 }
 
 static int javaArray(lua_State * L) {
-  if (luaL_testudata(L, 1, JAVA_CLASS_META_REGISTRY) != NULL
-    || luaL_testudata(L, 1, JAVA_OBJECT_META_REGISTRY) != NULL) {
+  JavaUdata * u = luaJ_testudata(L, 1, JAVA_CLASS_META_REGISTRY);
+  if (u == NULL) {
+    u = luaJ_testudata(L, 1, JAVA_OBJECT_META_REGISTRY);
+  }
+  if (u != NULL) {
     JNIEnv * env = getJNIEnv(L);
     int stateIndex = getStateIndex(L);
     int top = lua_gettop(L);
-    jobject * data = (jobject *) lua_touserdata(L, 1);
     if (top == 2) {
+      lua_Integer size = luaL_checkinteger(L, 2);
+      luaL_argcheck(L, size >= 0, 2, "array size must be non-negative");
       return checkOrError(env, L, env->CallStaticIntMethod(juaapi_class, juaapi_arraynew,
-        (jint) stateIndex, *data, (jint) lua_tointeger(L, 2)));
+        (jint) stateIndex, u->ref, (jint) size));
     }
     if (top > 2) {
       return checkOrError(env, L, env->CallStaticIntMethod(juaapi_class, juaapi_arraynew,
-        (jint) stateIndex, *data, (jint) (1 - top)));
+        (jint) stateIndex, u->ref, (jint) (1 - top)));
     }
     return luaL_error(L, "bad argument #2 to 'java.array': number expected, got none");
   }
@@ -114,7 +118,7 @@ static int javaArray(lua_State * L) {
 }
 
 static int javaCaught(lua_State * L) {
-  lua_getglobal(L, GLOBAL_THROWABLE);
+  lua_getfield(L, LUA_REGISTRYINDEX, GLOBAL_THROWABLE);
   return 1;
 }
 
@@ -133,8 +137,8 @@ static int javaLoadlib(lua_State * L) {
   JNIEnv * env = getJNIEnv(L);
   int stateIndex = getStateIndex(L);
 
-  jstring classNameStr = env->NewStringUTF(className);
-  jstring methodNameStr = env->NewStringUTF(methodName);
+  jstring classNameStr = luaJ_newstring(env, className);
+  jstring methodNameStr = luaJ_newstring(env, methodName);
   int ret = env->CallStaticIntMethod(juaapi_class, juaapi_loadlib, (jint) stateIndex,
                                      classNameStr, methodNameStr);
   env->DeleteLocalRef(classNameStr);

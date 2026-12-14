@@ -3,7 +3,9 @@ package party.iroiro.luajava.jsr223;
 import org.junit.jupiter.api.Test;
 
 import java.lang.reflect.Field;
+import javax.script.ScriptEngine;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 
@@ -18,15 +20,28 @@ class LuaScriptEngineFactoryTest {
 
     @Test
     public void preferredVersionTest() {
-        // TODO: do we prefer Lua 5.5? Should be breaking?
-        System.setProperty("luajava.jsr-223", "54");
-        new LuaScriptEngineFactory();
-        System.setProperty("luajava.jsr-223", "jit");
-        new LuaScriptEngineFactory();
-        System.setProperty("luajava.jsr-223", "nope");
-        new LuaScriptEngineFactory();
-        System.clearProperty("luajava.jsr-223");
-        new LuaScriptEngineFactory();
+        try {
+            // TODO: do we prefer Lua 5.5? Should be breaking?
+            System.setProperty("luajava.jsr-223", "54");
+            new LuaScriptEngineFactory();
+            System.setProperty("luajava.jsr-223", "lua54");
+            new LuaScriptEngineFactory();
+            System.setProperty("luajava.jsr-223", "jit");
+            new LuaScriptEngineFactory();
+            System.setProperty("luajava.jsr-223", "nope");
+            new LuaScriptEngineFactory();
+            System.clearProperty("luajava.jsr-223");
+            new LuaScriptEngineFactory();
+        } finally {
+            System.clearProperty("luajava.jsr-223");
+        }
+    }
+
+    @Test
+    public void normalizedNameTest() {
+        LuaScriptEngineFactory factory = new LuaScriptEngineFactory(
+                "Lua", "5.4.9", "party.iroiro.luajava.lua54.Lua54");
+        assertIterableEquals(Collections.singletonList("lua"), factory.getNames());
     }
 
     @Test
@@ -39,9 +54,15 @@ class LuaScriptEngineFactoryTest {
             stash.add(engine[2]);
             engine[2] = "nonsense";
         }
-        assertThrows(LinkageError.class, LuaScriptEngineFactory::new);
-        for (int i = 0; i < engines.length; i++) {
-            engines[i][2] = stash.get(i);
+        try {
+            assertThrows(LinkageError.class, LuaScriptEngineFactory::new);
+            System.setProperty("luajava.jsr-223", "lua54");
+            assertThrows(LinkageError.class, LuaScriptEngineFactory::new);
+        } finally {
+            System.clearProperty("luajava.jsr-223");
+            for (int i = 0; i < engines.length; i++) {
+                engines[i][2] = stash.get(i);
+            }
         }
     }
 
@@ -55,17 +76,17 @@ class LuaScriptEngineFactoryTest {
         mimeTypes.add("text/x-lua");
         mimeTypes.add("application/x-lua");
         assertIterableEquals(mimeTypes, factory.getMimeTypes());
-        assertIterableEquals(Collections.singletonList("lua54"), factory.getNames());
+        assertIterableEquals(Arrays.asList("lua54", "lua"), factory.getNames());
         assertEquals("Lua", factory.getLanguageName());
         assertEquals("5.4.9", factory.getLanguageVersion());
 
         String[][] params = {
-                {"ENGINE", "Lua 5.4"},
-                {"ENGINE_VERSION", "5.4.9"},
-                {"LANGUAGE", "Lua"},
-                {"LANGUAGE_VERSION", "5.4.9"},
-                {"NAME", "lua54"},
-                {"THREADING", "THREAD-ISOLATED"},
+                {ScriptEngine.ENGINE, "Lua 5.4"},
+                {ScriptEngine.ENGINE_VERSION, "5.4.9"},
+                {ScriptEngine.LANGUAGE, "Lua"},
+                {ScriptEngine.LANGUAGE_VERSION, "5.4.9"},
+                {ScriptEngine.NAME, "lua54"},
+                {"THREADING", "STATELESS"},
                 {"NONSENSE", null},
         };
         for (String[] param : params) {
@@ -87,8 +108,9 @@ class LuaScriptEngineFactoryTest {
                 factory.getProgram("print(1)", "print(2)")
         );
         assertEquals(
-                "print(\"\\x61\")",
+                "print(\"\\097\")",
                 factory.getOutputStatement("a")
         );
+        assertDoesNotThrow(() -> factory.getOutputStatement("中文"));
     }
 }

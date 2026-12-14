@@ -1,4 +1,4 @@
-#!/bin/python
+#!/usr/bin/env python3
 
 # python scripts/comm-abstract.py \
 #   luajava/src/main/java/party/iroiro/luajava/LuaNatives.java \

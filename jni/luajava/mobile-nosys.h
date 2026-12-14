@@ -4,6 +4,11 @@
 /* Workaround before LuaJIT supports RISC-V */
 #if (defined(__riscv) || defined(__riscv__)) && __riscv_xlen == 64
 #define LJ_TARGET_RISCV64 1
+#define LJ_64 1
+#if defined(__linux__)
+#define LJ_TARGET_LINUX 1
+#define LJ_TARGET_DLOPEN 1
+#endif
 #else
 /* Borrowing arch info from LuaJIT */
 #include "lj/lj_arch.h"
@@ -22,24 +27,29 @@
 #endif
 
 /* EmmyLua compatibility: do not inline hooked function calls */
+#if defined(__GNUC__) && !defined(__clang__)
 #define EMMYLUA_HOOK_ENTRY __attribute__((noinline, noclone))
+#elif defined(__clang__)
+#define EMMYLUA_HOOK_ENTRY __attribute__((noinline))
+#elif defined(_MSC_VER)
+#define EMMYLUA_HOOK_ENTRY __declspec(noinline)
+#else
+#define EMMYLUA_HOOK_ENTRY
+#endif
 
 /* Disabling "system" calls for iOS builds */
 #if LJ_NO_SYSTEM
-extern "C" {
 #include <stdlib.h>
 
 #define system(cmd) (((cmd) == NULL) ? 0 : -1)
-
-}
 #endif
 
 /* Using versioned Glibc symbols on Linux */
-#if LJ_TARGET_LINUX && !defined(LUAJIT_NO_LOG2) && !defined(LJ_NO_SYSTEM)
+#if LJ_TARGET_LINUX && defined(__GLIBC__) && !defined(LUAJIT_NO_LOG2) && !defined(LJ_NO_SYSTEM)
 
 /*
  * The following symbols are extracted with the shell command:
- * nm --dynamic --with-symbol-versions lua5*\/libs/linux*\/*.so \
+ * nm --dynamic --with-symbol-versions lua5?/libs/linux* / *.so \
  * | grep GLIBC | grep --invert-match <common versions>
  *
  * To update the list in case of glibc updates, run scripts/glibc-compat.sh.
