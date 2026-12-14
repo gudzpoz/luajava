@@ -499,6 +499,13 @@ public abstract class AbstractLua implements Lua {
             return null;
         }
         if (type == LuaType.TABLE) {
+            long ptr = safeToPointer(index);
+            if (ptr != 0) {
+                Object existing = visited.get(ptr);
+                if (existing != null) {
+                    return existing;
+                }
+            }
             return toMap(index, visited);
         }
         return toObject(index);
@@ -521,12 +528,6 @@ public abstract class AbstractLua implements Lua {
         index = toAbsoluteIndex(index);
         if (C.lua_istable(L, index) == 1) {
             long ptr = safeToPointer(index);
-            if (ptr != 0) {
-                Object existing = visited.get(ptr);
-                if (existing instanceof Map) {
-                    return (Map<?, ?>) existing;
-                }
-            }
             Map<Object, Object> map = new LinkedHashMap<>();
             if (ptr != 0) {
                 visited.put(ptr, map);
@@ -562,12 +563,6 @@ public abstract class AbstractLua implements Lua {
         index = toAbsoluteIndex(index);
         if (C.lua_istable(L, index) == 1) {
             long ptr = safeToPointer(index);
-            if (ptr != 0) {
-                Object existing = visited.get(ptr);
-                if (existing instanceof List) {
-                    return (List<?>) existing;
-                }
-            }
             int length = rawLength(index);
             ArrayList<@Nullable Object> list = new ArrayList<>();
             list.ensureCapacity(length);
