@@ -15,7 +15,7 @@ repositories {
 
 ext {
     jlineVersion = '3.30.17'
-    jUnitVersion = '5.10.2'
+    jUnitVersion = '5.14.5'
 }
 
 java {
